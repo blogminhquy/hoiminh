@@ -10,6 +10,7 @@ import { Lock } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { QueryState } from '@/components/QueryState';
+import { FEE_BILLING_FLAG, FeeBillingCard } from './FeeBillingCard';
 import { api, errorMessage } from '@/lib/api';
 import { fmtShortMoney } from '@/lib/format';
 import { num as fmtCount } from '@/lib/platform-plan';
@@ -26,7 +27,7 @@ const FLAG_EFFECT: Record<string, string> = { store: 'tắt: ẩn tab Cửa hàn
 const NO_EFFECT = new Set(['realtime_chat', 'go_live', 'gamification']);
 /** Công tắc toàn hệ thống (không phải tính năng của hội): có thẻ riêng ở trang Gói nền tảng, không nằm trong danh sách tính năng. */
 const INSTALL_GATE = 'install_gate';
-const isFeature = (f: { key: string }) => !NO_EFFECT.has(f.key) && f.key !== INSTALL_GATE;
+const isFeature = (f: { key: string }) => !NO_EFFECT.has(f.key) && f.key !== INSTALL_GATE && f.key !== FEE_BILLING_FLAG;
 
 /** Luật đã chốt trong kế hoạch 11/11/2026: nằm trong mã, không sửa ở màn này. */
 const FIXED_RULES = [
@@ -171,6 +172,7 @@ export default function Page() {
           </div>
         </div>
       </div>
+      <FeeBillingCard />
       <div className="card flex flex-col gap-2.5" style={{ padding: '18px 20px' }}>
         <span className="font-semibold text-[16px]">Luật cố định, không sửa ở đây</span>
         {FIXED_RULES.map((r) => (

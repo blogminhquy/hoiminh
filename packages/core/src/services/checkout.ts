@@ -18,6 +18,7 @@ import { METHOD_NAME, ownerPaymentMethods } from './owner-gateways';
 import { notifyOwnerOfTransfer, orderSeller, ownerBankInstruction, paymentsNotReadyError } from './owner-payout';
 import { platformPaymentMethods } from './platform-methods';
 import { communityPlan, planTable } from './plans';
+import { assertSalesOpen, feesForCheckout, holdFeesForOrder } from './platform-fees';
 
 interface Resolved {
   title: string; subtitle: string; amountMinor: number; currency: 'VND' | 'USD'; communityId: string | null; workspaceId: string | null;
@@ -30,6 +31,7 @@ async function resolveTarget(ctx: Ctx, userId: string, input: CreateCheckoutInpu
     const c = await ctx.db.query.communities.findFirst({ where: and(eq(communities.id, t.communityId), isNull(communities.deletedAt)) });
     if (!c) throw notFound('Hội không tồn tại');
     if (!c.doorsOpen) throw invalid('Hội đã đóng cổng');
+    await assertSalesOpen(ctx, c.id);
     const tier = await ctx.db.query.communityTiers.findFirst({ where: and(eq(communityTiers.communityId, c.id), eq(communityTiers.key, t.tierKey), eq(communityTiers.isActive, true)) });
     if (!tier) throw notFound('Gói không tồn tại');
     // Kỳ hạn người mua chọn. Bản cũ chỉ gửi `cycle`: monthly là 1 tháng, yearly là 12 tháng.
@@ -56,13 +58,21 @@ async function resolveTarget(ctx: Ctx, userId: string, input: CreateCheckoutInpu
     if (!p) throw notFound('Sản phẩm không tồn tại');
     await requireFlag(ctx, FLAG.store, 'Cửa hàng đang tạm đóng trên toàn nền tảng', { workspaceId: p.workspaceId });
     if (await ownsProduct(ctx, userId, p.id)) throw conflict('Bạn đã sở hữu sản phẩm này');
+    await assertSalesOpen(ctx, p.communityId);
     const c = await ctx.db.query.communities.findFirst({ where: eq(communities.id, p.communityId) });
     return { title: p.name, subtitle: `Mua tại ${c?.name ?? 'Cửa hàng'}`, amountMinor: p.priceMinor, currency: p.currency as 'VND', communityId: p.communityId, workspaceId: p.workspaceId, targetType: 'product', targetId: p.id, metadata: { cycle: 'one_time', title: p.name, kind: p.kind, communitySlug: c?.slug, productSlug: p.slug }, enabledProviders: c?.enabledProviders ?? ['sepay', 'momo', 'vnpay'], itemName: p.name };
   }
-  // Gói Hội Mình cho một hội: chỉ chủ workspace mua được. Tiền gói về tài khoản của Hội Mình.
+  // Gói Hội Mình cho một hội, hoặc phí giao dịch của hội: chỉ chủ workspace trả được. Tiền về tài khoản của Hội Mình.
   const c = await ctx.db.query.communities.findFirst({ where: and(eq(communities.id, t.communityId), isNull(communities.deletedAt)) });
   if (!c) throw notFound('Hội không tồn tại');
   await requireWorkspaceRole(ctx, c.workspaceId, ['owner']);
+  if (t.type === 'platform_fee') {
+    // Trả phí giao dịch đang nợ: hoa hồng affiliate nền tảng trừ trước, phần còn lại trả bằng tiền. Đơn không gắn hội (như đơn
+    // gói) để không lẫn vào doanh thu của hội; hội nằm trong metadata.
+    const fee = await feesForCheckout(ctx, c.id);
+    if (fee.amountMinor <= 0) throw invalidState('Hội không còn phí giao dịch nào phải trả.');
+    return { title: `Phí giao dịch · ${c.name}`, subtitle: `Phí giao dịch Hội Mình của ${c.name}`, amountMinor: fee.amountMinor, currency: 'VND', communityId: null, workspaceId: c.workspaceId, targetType: 'platform', targetId: 'fee', metadata: { kind: 'fee', title: `Phí giao dịch · ${c.name}`, planCommunityId: c.id, communitySlug: c.slug, feeEntryIds: fee.entryIds, feeMinor: fee.amountMinor }, enabledProviders: ['sepay', 'momo', 'vnpay', 'paypal'], itemName: `Phí giao dịch ${c.name}` };
+  }
   const table = await planTable(ctx);
   const plan = table.find((p) => p.key === t.planKey);
   if (!plan || plan.key === 'free') throw notFound('Gói không tồn tại');
@@ -74,8 +84,10 @@ async function resolveTarget(ctx: Ctx, userId: string, input: CreateCheckoutInpu
   const label = PLAN_CYCLE[t.cycle].label;
   // Kỳ có giá 0 là kỳ quản trị không bán: trang mua gói không hiện, và gọi thẳng API cũng không mua được.
   if (q.blocked === 'unsold' || q.amountMinor <= 0) throw invalid(`Gói ${plan.name} hiện không bán kỳ ${label}. Bạn chọn kỳ khác nhé.`);
-  const title = `Gói ${plan.name} · ${label}`;
-  return { title, subtitle: `Gói Hội Mình cho ${c.name}`, amountMinor: q.amountMinor, currency: 'VND', communityId: null, workspaceId: c.workspaceId, targetType: 'platform', targetId: plan.key, metadata: { cycle: t.cycle, planKey: plan.key, planCommunityId: c.id, communitySlug: c.slug, title: `${title} · ${c.name}` }, enabledProviders: ['sepay', 'momo', 'vnpay', 'paypal'], itemName: `${title} · ${c.name}` };
+  // Mua, gia hạn hay nâng gói thì nợ phí giao dịch (sau khi trừ hoa hồng) gộp vào cùng một đơn, trả một lần.
+  const fee = await feesForCheckout(ctx, c.id);
+  const title = `Gói ${plan.name} · ${label}${fee.amountMinor > 0 ? ' + phí giao dịch' : ''}`;
+  return { title, subtitle: `Gói Hội Mình cho ${c.name}`, amountMinor: q.amountMinor + fee.amountMinor, currency: 'VND', communityId: null, workspaceId: c.workspaceId, targetType: 'platform', targetId: plan.key, metadata: { cycle: t.cycle, planKey: plan.key, planCommunityId: c.id, communitySlug: c.slug, title: `${title} · ${c.name}`, planMinor: q.amountMinor, ...(fee.amountMinor > 0 ? { feeEntryIds: fee.entryIds, feeMinor: fee.amountMinor } : {}) }, enabledProviders: ['sepay', 'momo', 'vnpay', 'paypal'], itemName: `${title} · ${c.name}` };
 }
 
 /**
@@ -115,7 +127,9 @@ export async function createCheckout(ctx: Ctx, input: CreateCheckoutInput, opts:
     if (!coupon || (coupon.expiresAt && coupon.expiresAt < ctx.now()) || (coupon.maxRedemptions && coupon.redemptionCount >= coupon.maxRedemptions)) throw invalid('Mã giảm giá không hợp lệ hoặc đã hết hạn');
     if (coupon.appliesTo !== 'all' && coupon.appliesTo !== r.targetType) throw invalid('Mã giảm giá không áp dụng cho sản phẩm này');
   }
-  const discount = applyCoupon(r.amountMinor, coupon);
+  // Mã giảm giá chỉ áp lên tiền hàng hay tiền gói, không giảm phần phí giao dịch gộp trong đơn của Hội Mình.
+  const feePart = Number((r.metadata as { feeMinor?: unknown }).feeMinor ?? 0) || 0;
+  const discount = applyCoupon(r.amountMinor - feePart, coupon);
   const total = r.amountMinor - discount;
 
   // Affiliate của hội: người giới thiệu cố định của thành viên; người chưa ở trong hội thì tính lượt bấm cuối (mã của
@@ -140,6 +154,9 @@ export async function createCheckout(ctx: Ctx, input: CreateCheckoutInput, opts:
     await tx.insert(orderItems).values({ orderId: o!.id, resourceType: r.targetType, resourceId: r.targetId, name: r.itemName, unitMinor: r.amountMinor, totalMinor: total });
     return o!;
   });
+  // Đơn trả cho Hội Mình có kèm phí giao dịch: đánh dấu các dòng phí nằm trong đơn này, để không gộp hai lần.
+  const feeIds = (r.metadata as { feeEntryIds?: unknown }).feeEntryIds;
+  if (Array.isArray(feeIds)) await holdFeesForOrder(ctx, order.id, feeIds.filter((x): x is string => typeof x === 'string'));
   const returnUrl = input.returnUrl ?? (opts.returnUrl ? await opts.returnUrl(order.id) : `${ctx.env.APP_URL}/thanh-toan/${order.id}`);
   const gatewayInput = { reference, orderId: order.id, amountMinor: total, currency: r.currency, description: `${r.itemName} - Hoi Minh`, customerEmail: user.email, returnUrl };
   // Đơn của hội trả bằng chuyển khoản: không gọi cổng nào, chỉ dựng mã QR chuyển khoản tới tài khoản của chủ hội.

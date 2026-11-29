@@ -5,7 +5,7 @@
 // khung chọn cách trả → POST /v1/checkout → /thanh-toan/:orderId. Không có dùng thử.
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { isPlanKey, pickCycle, planCycleSchema, planCyclesOf, soldCycles, type PaymentProvider, type PlanCycle, type PlanDef, type PlanKey } from '@hoiminh/contracts';
-import { Button, Modal, OptionCard, T, Tag } from '@hoiminh/ui';
+import { Button, Modal, OptionCard, T, Tag, money } from '@hoiminh/ui';
 import { Check, ChevronLeft, Lock, Users } from 'lucide-react';
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
@@ -19,6 +19,8 @@ type Provider = PaymentProvider;
 
 export interface PlanStatus {
   community: { id: string; name: string; slug: string; memberCount: number; status: string; isFreeSlot: boolean };
+  /** Phí giao dịch đang nợ (khi Hội Mình đang thu phí): mua hay gia hạn gói thì gộp vào cùng đơn. Thiếu khi máy chủ là bản cũ. */
+  fees?: { billing: boolean; owedMinor: number; commissionAvailableMinor: number; feeText: string };
   plan: HoiPlan;
   /** Dung lượng tệp của hội so với trần của gói. Thiếu khi máy chủ là bản cũ. */
   storage?: { usedBytes: number; capBytes: number; documentMaxBytes: number };
@@ -188,6 +190,8 @@ function PayModal({ open, onClose, s, target, cycle, price, note }: { open: bool
   const navigate = useNavigate();
   // Chỉ hiện cổng quản trị đã cài và đang bật; cổng mặc định được chọn sẵn.
   const methods = s.payment?.methods ?? [];
+  // Nợ phí giao dịch gộp vào đơn này (máy chủ tính lại lúc tạo đơn, sau khi trừ hoa hồng nền tảng).
+  const owed = s.fees?.billing ? s.fees.owedMinor : 0;
   const [picked, setPicked] = useState<Provider | null>(null);
   const provider = picked && methods.includes(picked) ? picked : initialMethod(methods, s.payment?.defaultMethod);
   const m = useMutation({
@@ -198,7 +202,7 @@ function PayModal({ open, onClose, s, target, cycle, price, note }: { open: bool
     <Modal open={open} onClose={onClose} title="Thanh toán gói Hội Mình" width={480} footer={(
       <div className="flex flex-col gap-2.5 px-5 py-4" style={{ borderTop: `1px solid ${T.line}` }}>
         {m.isError && <div className="text-[14px]" style={{ color: T.accentText }}>{errorMessage(m.error)}</div>}
-        <Button variant="primary" size="lg" block loading={m.isPending} disabled={!provider} onClick={() => m.mutate()}>Thanh toán {price}</Button>
+        <Button variant="primary" size="lg" block loading={m.isPending} disabled={!provider} onClick={() => m.mutate()}>{owed > 0 ? 'Thanh toán gói và phí giao dịch' : `Thanh toán ${price}`}</Button>
         <div className="muted text-[13px] text-center">{note}</div>
       </div>
     )}>
@@ -210,6 +214,12 @@ function PayModal({ open, onClose, s, target, cycle, price, note }: { open: bool
             <span className="serif text-[20px] font-extrabold">{price}</span>
           </div>
           <span className="muted text-[13px]">Cho hội {s.community.name}</span>
+          {owed > 0 && (
+            <div className="flex flex-col gap-0.5 pt-2 mt-1" style={{ borderTop: `1px solid ${T.line}` }} data-testid="plan-fee-line">
+              <div className="flex items-baseline gap-3"><span className="text-[15px]">Cộng phí giao dịch đang nợ</span><span className="flex-grow" /><span className="font-bold">{money(owed)}</span></div>
+              <span className="muted text-[13px]">{s.fees!.commissionAvailableMinor > 0 ? `Hoa hồng nền tảng ${money(s.fees!.commissionAvailableMinor)} của bạn được trừ trước. ` : ''}Số tiền chính xác hiện ở bước sau.</span>
+            </div>
+          )}
         </div>
         <div className="flex flex-col gap-2">
           <span className="text-[14px] font-semibold">Cách thanh toán</span>

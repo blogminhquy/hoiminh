@@ -89,6 +89,8 @@ export const checkoutTargetSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('tier'), communityId: idSchema, tierKey: z.enum(['premium', 'vip', 'standard']), cycle: billingCycleSchema, months: z.number().int().min(1).max(36).optional() }),
   z.object({ type: z.literal('product'), productId: idSchema }),
   z.object({ type: z.literal('platform'), communityId: idSchema, planKey: paidPlanKeySchema, cycle: planCycleSchema }),
+  // Chủ hội trả phí giao dịch đang nợ của một hội (kế hoạch 28/11/2026). Tiền về tài khoản của Hội Mình như tiền gói.
+  z.object({ type: z.literal('platform_fee'), communityId: idSchema }),
 ]);
 export type CheckoutTarget = z.infer<typeof checkoutTargetSchema>;
 

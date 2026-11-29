@@ -1,6 +1,6 @@
 // /v1/admin: quản trị hệ thống (super admin).
 import { addStickersSchema, adminCommunityActionSchema, adminMatchReconciliationSchema, adminProviderUpdateSchema, adminUserActionSchema, dateRangeQuerySchema, paymentProviderSchema, savePlansSchema, stickerOrderSchema, stickerPackSchema, stickerPackUpdateSchema, updateStickerSchema } from '@hoiminh/contracts';
-import { admin, affiliate, affiliateSources, featureFlags, infra, partners, platformBilling, releases, requireSuperAdmin, safety, stickers, withdrawals } from '@hoiminh/core';
+import { admin, affiliate, affiliateSources, featureFlags, platformFees, infra, partners, platformBilling, releases, requireSuperAdmin, safety, stickers, withdrawals } from '@hoiminh/core';
 import { affiliatePrograms } from '@hoiminh/db';
 import { eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -48,6 +48,8 @@ const infraUpdateSchema = z.object({ values: z.record(z.string().max(500)).optio
 adminRoutes.get('/infra', async (c) => c.json(await infra.getInfra(c.get('ctx'))));
 adminRoutes.put('/infra/:section', async (c) => c.json(await infra.updateInfra(c.get('ctx'), await parse(z.enum(['email', 'release', 'gif']), c.req.param('section')), await parse(infraUpdateSchema, await body(c)))));
 adminRoutes.post('/infra/release/test', async (c) => c.json(await infra.testRelease(c.get('ctx'))));
+// Phí giao dịch toàn hệ thống: tổng tháng này, tổng nợ, hội đang tạm dừng nhận đơn, hội nợ nhiều nhất.
+adminRoutes.get('/fees', async (c) => c.json(await platformFees.feeOverview(c.get('ctx'))));
 adminRoutes.get('/plans', async (c) => c.json(await platformBilling.planStats(c.get('ctx'))));
 adminRoutes.put('/plans', async (c) => c.json(await platformBilling.savePlans(c.get('ctx'), await parse(savePlansSchema, await body(c)))));
 adminRoutes.get('/flags', async (c) => c.json(await featureFlags.listFlags(c.get('ctx'))));

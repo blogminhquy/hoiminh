@@ -14,6 +14,7 @@ import { audit } from './audit';
 import { grant } from './entitlements';
 import { planOfCommunity, planTable, storageUsedByCommunities } from './plans';
 import { platformPaymentMethods } from './platform-methods';
+import { feeStatus } from './platform-fees';
 
 /** Bảng gói công khai (trang giá, trang chọn gói): gói Miễn phí và các gói đang bán, theo thứ bậc. Gói ngừng bán không hiện. */
 export async function listPlans(ctx: Ctx): Promise<PlanDef[]> {
@@ -43,6 +44,8 @@ export async function communityPlanStatus(ctx: Ctx, communityId: string) {
     plans: plansOnSale(table, plan.key),
     /** Chỉ chủ workspace mua được gói; quản trị viên chỉ xem. */
     canBuy: isOwner,
+    /** Phí giao dịch đang nợ (khi đang thu phí): mua hay gia hạn gói thì gộp vào cùng một đơn, sau khi trừ hoa hồng nền tảng. */
+    fees: await feeStatus(ctx, c.id).then((f) => ({ billing: f.billing, owedMinor: f.owedMinor, commissionAvailableMinor: f.commissionAvailableMinor, feeText: f.feeText })),
     /** Cách trả tiền gói: chỉ cổng quản trị đang bật và đã cài khóa thật, cổng mặc định chọn sẵn. */
     payment: isOwner ? await platformPaymentMethods(ctx, c.workspaceId) : { methods: [], defaultMethod: null },
   };

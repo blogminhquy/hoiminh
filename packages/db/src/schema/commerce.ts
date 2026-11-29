@@ -155,6 +155,35 @@ export const orders = pgTable(
   (t) => [uniqueIndex('orders_reference_uq').on(t.reference), index('orders_customer_idx').on(t.customerUserId, t.createdAt), index('orders_community_idx').on(t.communityId, t.createdAt), index('orders_status_idx').on(t.status), index('orders_pending_expiry_idx').on(t.expiresAt).where(sql`${t.status} = 'pending'`)],
 );
 
+/**
+ * Sổ phí giao dịch của Hội Mình (kế hoạch 28/11/2026): mỗi đơn đã trả của một hội (gói thành viên, sản phẩm) ghi một dòng
+ * phí theo gói của hội lúc đơn được xác nhận. Đơn bị hoàn thì phí giữ nguyên (chủ dự án chốt: phí không trả lại).
+ * `status`: `preview` khi công tắc thu phí đang tắt (chỉ để xem, không thành nợ), `owed` là nợ, `paid` là đã trả.
+ * `dueAt`: hạn trả của gói trả phí (ngày 7 tháng sau, hoặc 7 ngày sau khi nợ vượt ngưỡng thu sớm); gói Miễn phí không có hạn
+ * mà trả khi lên gói hoặc khi nợ chạm trần. `settlementOrderId`: đơn trả phí (hoặc đơn mua gói kèm phí) đang hoặc đã trả dòng này.
+ * `settledBy`: trả bằng tiền (`cash`) hay trừ vào hoa hồng affiliate nền tảng (`commission`).
+ */
+export const platformFeeEntries = pgTable(
+  'platform_fee_entries',
+  {
+    id: id(),
+    communityId: uuid('community_id').notNull().references(() => communities.id, { onDelete: 'cascade' }),
+    workspaceId: uuid('workspace_id').notNull().references(() => workspaces.id, { onDelete: 'cascade' }),
+    orderId: uuid('order_id').notNull().references(() => orders.id, { onDelete: 'cascade' }),
+    planKey: text('plan_key').notNull(),
+    feeBps: integer('fee_bps').notNull(),
+    baseMinor: money('base_minor').notNull(),
+    amountMinor: money('amount_minor').notNull(),
+    status: text('status').$type<'preview' | 'owed' | 'paid'>().notNull(),
+    dueAt: ts('due_at'),
+    settlementOrderId: uuid('settlement_order_id'),
+    settledBy: text('settled_by').$type<'cash' | 'commission'>(),
+    paidAt: ts('paid_at'),
+    createdAt: ts('created_at').notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('platform_fee_entries_order_uq').on(t.orderId), index('platform_fee_entries_community_idx').on(t.communityId, t.status, t.createdAt)],
+);
+
 export const orderItems = pgTable(
   'order_items',
   {

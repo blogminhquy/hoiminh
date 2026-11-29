@@ -1,6 +1,6 @@
 // /v1/communities: tạo, trang giới thiệu, khung hội, tham gia, cài đặt (chung, giá, tiện ích, bảng tin, câu hỏi, affiliate, thanh toán), tổng quan, doanh thu.
 import { affiliateSettingsSchema, courseShareLinksSchema, createCommunitySchema, feedSettingsSchema, joinCommunitySchema, joinRefs, joinQuestionSchema, leaderboardQuerySchema, ownerGatewayInputSchema, ownerGatewaySchema, paymentMethodsUpdateSchema, payoutAccountInputSchema, setReferrerSchema, updateAboutMediaSchema, updateAffiliateAccountSchema, updateCommunityGeneralSchema, updatePluginSchema, updatePricingSchema } from '@hoiminh/contracts';
-import { affiliate, affiliateSources, communities, courseShare, members, ownerGateways, ownerPayout, revenue, shell, withdrawals } from '@hoiminh/core';
+import { affiliate, affiliateSources, platformFees, communities, courseShare, members, ownerGateways, ownerPayout, revenue, shell, withdrawals } from '@hoiminh/core';
 import { files } from '@hoiminh/db';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
@@ -84,6 +84,8 @@ communityRoutes.put('/:id/providers', requireAuth, async (c) => {
 // Affiliate: cấu hình, xếp hạng, hàng đợi rút
 communityRoutes.get('/:id/affiliate', requireAuth, async (c) => c.json(await affiliate.programSettings(c.get('ctx'), c.req.param('id'))));
 communityRoutes.put('/:id/affiliate', requireAuth, async (c) => c.json(await affiliate.updateProgram(c.get('ctx'), c.req.param('id'), await parse(affiliateSettingsSchema, await body(c)))));
+// Phí giao dịch của hội: tình trạng (nợ, hạn, tạm dừng nhận đơn) và các dòng phí gần đây. Cần quyền billing.manage.
+communityRoutes.get('/:id/fees', requireAuth, async (c) => c.json(await platformFees.communityFees(c.get('ctx'), c.req.param('id'))));
 // Nguồn traffic của chương trình affiliate của hội (chủ hội, quyền quản lý affiliate).
 const sourceDays = z.object({ days: z.coerce.number().int().min(1).max(365).optional() });
 communityRoutes.get('/:id/affiliate/sources', requireAuth, async (c) => c.json(await affiliateSources.programSources(c.get('ctx'), c.req.param('id'), await parse(sourceDays, query(c)))));
