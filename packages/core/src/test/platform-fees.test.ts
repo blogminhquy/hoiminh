@@ -181,3 +181,19 @@ describe('màn xem phí', () => {
     await expect(fees.feeOverview(mq)).rejects.toThrow();
   });
 });
+
+describe('người mua báo lừa đảo về một đơn', () => {
+  it('chỉ người đã mua mới báo được; báo cáo vào hàng chờ của quản trị, người bị báo là chủ hội, kèm mã đơn và tên hội', async () => {
+    const { reportOrderScam, listUserReports } = await import('../services/safety');
+    const orderId = await sale();
+    const order = await app.ctx.db.query.orders.findFirst({ where: (o, { eq: e }) => e(o.id, orderId) });
+    const buyer: Ctx = { ...app.anon(), actor: { type: 'user', userId: order!.customerUserId, isSuperAdmin: false, email: 'buyer@example.com' } };
+    await expect(reportOrderScam(await app.as('cong'), orderId, { detail: 'Không phải đơn của tôi' })).rejects.toThrow();
+    const r = await reportOrderScam(buyer, orderId, { detail: 'Không nhận được tài liệu như mô tả' });
+    const list = await listUserReports(await app.as('admin'), { status: 'open' });
+    const item = list.items.find((x) => x.id === r.id);
+    expect(item).toMatchObject({ reason: 'scam', reported: { id: await app.ids('user:minhquy') } });
+    expect(item!.detail).toContain(order!.reference);
+    expect(item!.detail).toContain('Kinh Doanh Online Cùng AI');
+  });
+});

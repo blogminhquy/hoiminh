@@ -171,5 +171,7 @@ meRoutes.delete('/users/:id/block', async (c) => {
   return c.json({ ok: true });
 });
 meRoutes.post('/reports', rateLimit('write'), async (c) => c.json(await safety.reportUser(c.get('ctx'), await parse(reportUserSchema, await body(c))), 201));
+// Báo lừa đảo về một đơn đã mua trong một hội: vào hàng chờ báo cáo của quản trị, người bị báo là chủ hội.
+meRoutes.post('/orders/:id/report-scam', rateLimit('write', { scope: 'report-scam' }), async (c) => c.json(await safety.reportOrderScam(c.get('ctx'), c.req.param('id'), await parse(z.object({ detail: z.string().max(800).optional() }), await body(c))), 201));
 
 meRoutes.get('/id', (c) => c.json({ userId: requireUser(c.get('ctx')) }));

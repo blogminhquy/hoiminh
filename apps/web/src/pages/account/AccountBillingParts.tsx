@@ -16,7 +16,10 @@ export function providerLabel(provider: string | null | undefined, method?: stri
 
 const COLS = '1fr 2fr 1.2fr 1fr 1fr 150px';
 
-export function HistoryTable({ rows, onInvoice, onRefund }: { rows: BillingHistoryRow[]; onInvoice: (r: BillingHistoryRow) => void; onRefund: (r: BillingHistoryRow) => void }) {
+/** Đơn mua trong một hội (gói thành viên, sản phẩm) đã trả hoặc đã hoàn: người mua báo lừa đảo được. Đơn gói Hội Mình thì không. */
+export const scamReportable = (r: BillingHistoryRow) => (r.targetType === 'tier' || r.targetType === 'product') && (r.status === 'paid' || r.status === 'refunded');
+
+export function HistoryTable({ rows, onInvoice, onRefund, onReport }: { rows: BillingHistoryRow[]; onInvoice: (r: BillingHistoryRow) => void; onRefund: (r: BillingHistoryRow) => void; onReport?: (r: BillingHistoryRow) => void }) {
   return (
     <div className="card overflow-hidden">
       <div className="flex items-center px-5 py-4"><span className="font-semibold">Lịch sử thanh toán</span><span className="flex-grow" /><span className="muted text-[12px]">50 giao dịch gần nhất</span></div>
@@ -35,6 +38,7 @@ export function HistoryTable({ rows, onInvoice, onRefund }: { rows: BillingHisto
               <StatusTag status={r.status === 'paid' ? 'succeeded' : r.status} />
               <span className="flex gap-1.5 justify-end">
                 {r.refundable && <Button size="sm" onClick={() => onRefund(r)}>Yêu cầu hoàn tiền</Button>}
+                {onReport && scamReportable(r) && <Button size="sm" variant="ghost" onClick={() => onReport(r)}>Báo lừa đảo</Button>}
                 <Button size="sm" aria-label="Hóa đơn" icon={<FileText size={16} />} onClick={() => onInvoice(r)} />
               </span>
             </div>
@@ -97,6 +101,35 @@ export function RefundModal({ row, onClose, onSubmit, pending, error }: { row: B
         <div className="muted text-[14px] leading-[1.55]">Đủ điều kiện thì đơn được ghi nhận hoàn tiền ngay và quyền truy cập sản phẩm bị thu lại. Tiền do người bán hoàn: qua cổng thanh toán bạn đã dùng, hoặc chủ hội tự chuyển khoản lại nếu bạn đã trả bằng chuyển khoản.</div>
         <Textarea rows={3} value={reason} maxLength={500} placeholder="Lý do bạn muốn hoàn tiền" onChange={(e) => setReason(e.target.value)} />
         {error && <div className="text-[13px]" style={{ color: T.accentText }}>{error}</div>}
+      </div>
+    </Modal>
+  );
+}
+
+/**
+ * Báo lừa đảo về một đơn đã mua trong hội: tới quản trị Hội Mình xem xét, có thể khóa hội. Hội Mình không giữ tiền nên không
+ * hoàn tiền thay người bán; nói rõ để người mua không chờ nhầm.
+ */
+export function ScamReportModal({ row, onClose, onSubmit, pending, error, done }: { row: BillingHistoryRow | null; onClose: () => void; onSubmit: (detail: string) => void; pending: boolean; error: string | null; done: boolean }) {
+  const [detail, setDetail] = useState('');
+  return (
+    <Modal open={row !== null} onClose={onClose} title="Báo lừa đảo" width={520} footer={(
+      <div className="flex gap-2 px-5 py-4 justify-end" style={{ borderTop: `1px solid ${T.line}` }}>
+        <Button size="sm" onClick={onClose}>{done ? 'Đóng' : 'Hủy'}</Button>
+        {!done && <Button size="sm" variant="primary" loading={pending} disabled={detail.trim().length < 10} onClick={() => onSubmit(detail.trim())}>Gửi báo cáo</Button>}
+      </div>
+    )}>
+      <div className="p-5 flex flex-col gap-3">
+        {done ? (
+          <div className="text-[15px] leading-[1.55]" role="status">Hội Mình đã nhận báo cáo về đơn <strong>{row?.title}</strong> và sẽ xem xét. Bạn sẽ nhận thông báo khi có kết quả.</div>
+        ) : (
+          <>
+            <div className="text-[15px] leading-[1.55]">Đơn <strong>{row?.title}</strong> · {money(row?.amountMinor)}. Hãy kể ngắn chuyện gì đã xảy ra: không nhận được hàng, nội dung khác mô tả, người bán không trả lời...</div>
+            <div className="muted text-[14px] leading-[1.55]">Hội Mình xem xét và có thể khóa hội nếu có lừa đảo. Tiền của đơn đã chuyển thẳng tới người bán, Hội Mình không giữ tiền nên không hoàn tiền thay người bán. Bạn vẫn nên yêu cầu người bán hoàn tiền.</div>
+            <Textarea rows={4} value={detail} maxLength={800} placeholder="Chuyện gì đã xảy ra (ít nhất 10 ký tự)" onChange={(e) => setDetail(e.target.value)} />
+            {error && <div className="text-[14px]" style={{ color: T.accentText }}>{error}</div>}
+          </>
+        )}
       </div>
     </Modal>
   );
