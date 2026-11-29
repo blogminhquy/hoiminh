@@ -32,6 +32,7 @@ function toDef(row: PlanRow, fallback: PlanDef): PlanDef {
     prices: fallback.key === 'free' ? { ...NO_PRICES } : pricesOf(row),
     memberCap: cap,
     features: PLAN_FEATURES.filter((f) => row.features.includes(f)),
+    feeBps: row.feeBps ?? fallback.feeBps,
   };
 }
 

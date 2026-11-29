@@ -183,6 +183,13 @@
       "when": 1795787207201,
       "tag": "0025_affiliate_traffic_source",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1795925432037,
+      "tag": "0026_plan_fee_bps",
+      "breakpoints": true
     }
   ]
 }

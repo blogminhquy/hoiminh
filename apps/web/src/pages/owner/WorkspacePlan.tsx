@@ -328,7 +328,7 @@ function PlanOf({ communityId, owned }: { communityId: string; owned: WorkspaceH
             <div className="flex flex-col gap-2">
               <Link to="/admin" className="inline-flex items-center gap-1.5 text-[14px] self-start" style={{ color: T.ink3 }}><ChevronLeft size={16} />Hội của tôi</Link>
               <h1 className="serif m-0 text-[28px] md:text-[32px] font-extrabold">Gói cho hội của bạn</h1>
-              <div className="muted">Mỗi gói dùng cho một hội. Không thu phí trên doanh thu ở bất kỳ gói nào.</div>
+              <div className="muted">Mỗi gói dùng cho một hội. Gói càng cao, phí giao dịch trên mỗi đơn càng thấp.</div>
             </div>
             {owned.length > 1 && (
               <div className="chip-row" role="tablist" aria-label="Chọn hội">

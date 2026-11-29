@@ -20,6 +20,8 @@ export interface PayoutSetup {
   gateways: GatewayState[];
   /** Các cách người mua đang thấy, và cách được chọn sẵn. */
   methods: PaymentProvider[];
+  /** Cổng đã cài nhưng người mua chưa thấy: gói Miễn phí chỉ nhận chuyển khoản QR. Lên gói trả phí là hiện lại. */
+  lockedByPlan?: PaymentProvider[];
   defaultMethod: PaymentProvider | null;
   banks: Array<{ code: string; name: string }>;
   received30Minor: number;

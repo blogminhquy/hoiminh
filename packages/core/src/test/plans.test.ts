@@ -54,7 +54,18 @@ async function buy(ctx: Ctx, communityId: string, planKey: Exclude<PlanKey, 'fre
   return s;
 }
 
-const defaults = () => PLAN_DEFAULTS.map((p) => ({ key: p.key, prices: { ...p.prices }, memberCap: p.memberCap, features: [...p.features] }));
+/**
+ * Bảng gói mẫu của tệp này: bốn gói đều bán (như dữ liệu mẫu), để kiểm các luật chung của bậc thang gói (tặng ngày khi
+ * nâng, chặn gói thấp hơn, trần). Bảng mặc định của sản phẩm (PLAN_DEFAULTS, kế hoạch 28/11/2026) kiểm riêng ở dưới.
+ */
+const LEGACY = [
+  { key: 'free' as const, prices: { monthly: 0, quarterly: 0, semiannual: 0, yearly: 0 }, memberCap: 100 as number | null, features: [] as Array<'automation' | 'affiliate' | 'api'> },
+  { key: 'starter' as const, prices: { monthly: 0, quarterly: 297_000, semiannual: 0, yearly: 990_000 }, memberCap: 500 as number | null, features: [] as Array<'automation' | 'affiliate' | 'api'> },
+  { key: 'pro' as const, prices: { monthly: 0, quarterly: 897_000, semiannual: 0, yearly: 2_990_000 }, memberCap: 5_000 as number | null, features: ['automation', 'affiliate', 'api'] as Array<'automation' | 'affiliate' | 'api'> },
+  { key: 'unlimited' as const, prices: { monthly: 0, quarterly: 2_397_000, semiannual: 0, yearly: 7_990_000 }, memberCap: null as number | null, features: ['automation', 'affiliate', 'api'] as Array<'automation' | 'affiliate' | 'api'> },
+];
+const defaults = () => LEGACY.map((p) => ({ key: p.key, prices: { ...p.prices }, memberCap: p.memberCap, features: [...p.features] }));
+const legacyDefs = () => LEGACY.map((p) => ({ ...p, name: p.key, feeBps: 1000 }));
 const priced = (p: Partial<PlanPrices>): PlanPrices => ({ monthly: 0, quarterly: 0, semiannual: 0, yearly: 0, ...p });
 const daysFromNow = (d: Date | null) => Math.round(((d?.getTime() ?? 0) - Date.now()) / DAY);
 
@@ -179,7 +190,8 @@ describe('bảng bốn gói', () => {
       const list = await platformBilling.listPlans(app.anon());
       expect(soldCycles(list)).toEqual(['monthly', 'quarterly', 'semiannual', 'yearly']);
       expect(planCyclesOf(list.find((p) => p.key === 'starter')!)).toEqual(['monthly', 'semiannual', 'yearly']);
-      expect(planCyclesOf(list.find((p) => p.key === 'unlimited')!)).toEqual([]);
+      // Gói không bán kỳ nào không hiện ở bảng gói công khai (kế hoạch 28/11/2026).
+      expect(list.find((p) => p.key === 'unlimited')).toBeUndefined();
       await expect(checkout.createCheckout(duc, { target: { type: 'platform', communityId: SHOPEE, planKey: 'starter', cycle: 'quarterly' }, provider: 'sepay' })).rejects.toThrow(/không bán kỳ 3 tháng/);
       await expect(checkout.createCheckout(duc, { target: { type: 'platform', communityId: SHOPEE, planKey: 'unlimited', cycle: 'yearly' }, provider: 'sepay' })).rejects.toThrow(/không bán kỳ 1 năm/);
       const month = await buy(duc, SHOPEE, 'starter', 'monthly');
@@ -289,9 +301,11 @@ describe('dung lượng tệp theo gói', () => {
       pro: { bytes: 50 * GB, documentMaxBytes: 50 * MB },
       unlimited: { bytes: 200 * GB, documentMaxBytes: 50 * MB },
     });
-    expect(nextPlanForStorage(PLAN_DEFAULTS, 'free')?.key).toBe('starter');
-    expect(nextPlanForStorage(PLAN_DEFAULTS, 'pro')?.key).toBe('unlimited');
-    expect(nextPlanForStorage(PLAN_DEFAULTS, 'unlimited')).toBeNull();
+    expect(nextPlanForStorage(legacyDefs(), 'free')?.key).toBe('starter');
+    expect(nextPlanForStorage(legacyDefs(), 'pro')?.key).toBe('unlimited');
+    expect(nextPlanForStorage(legacyDefs(), 'unlimited')).toBeNull();
+    // Bảng mặc định mới: Khởi đầu ngừng bán nên gói Miễn phí gợi ý thẳng Chuyên nghiệp.
+    expect(nextPlanForStorage(PLAN_DEFAULTS, 'free')?.key).toBe('pro');
   });
 
   it('hội gói Miễn phí: tài liệu trên 20MB và tệp vượt 1GB bị chặn với storage_quota kèm gói gợi ý; tệp đã có giữ nguyên', async () => {
@@ -448,5 +462,39 @@ describe('mỗi tài khoản một hội miễn phí', () => {
     expect((await workspaces.myWorkspaceHome(me)).freeSlotUsed).toBe(false);
     const again = await communitiesSvc.createCommunity(me, { name: 'Hội làm lại', slug: 'hoi-lam-lai-x1', shortDescription: '', description: '', category: 'kinh-doanh', pricingMode: 'free', template: 'blank' });
     expect(again).toMatchObject({ status: 'active', isFreeSlot: true, needsPlan: false });
+  });
+});
+
+describe('bảng gói mới (kế hoạch 28/11/2026)', () => {
+  it('mặc định: ba gói bán ra, kỳ 1 tháng và 1 năm; Khởi đầu ngừng bán; phí 10%, 5%, 3%', () => {
+    expect(PLAN_DEFAULTS.map((p) => [p.key, p.prices.monthly, p.prices.yearly, p.memberCap, p.feeBps])).toEqual([
+      ['free', 0, 0, 1_000, 1000],
+      ['starter', 0, 0, 500, 1000],
+      ['pro', 399_000, 3_990_000, 10_000, 500],
+      ['unlimited', 999_000, 9_990_000, null, 300],
+    ]);
+    expect(planCyclesOf(PLAN_DEFAULTS.find((p) => p.key === 'starter')!)).toEqual([]);
+    expect(PLAN_DEFAULTS.every((p) => p.prices.quarterly === 0 && p.prices.semiannual === 0)).toBe(true);
+  });
+
+  it('gói ngừng bán không hiện ở bảng gói công khai, không nằm trên bậc thang trần và phí, nhưng hội đang dùng vẫn thấy tên', async () => {
+    const admin = await app.as('admin');
+    const table = PLAN_DEFAULTS.map((p) => ({ key: p.key, prices: { ...p.prices }, memberCap: p.memberCap, features: [...p.features], feeBps: p.feeBps }));
+    try {
+      // Miễn phí 1.000 thành viên cao hơn trần 500 của Khởi đầu: được, vì Khởi đầu không còn bán.
+      await platformBilling.savePlans(admin, { plans: table });
+      expect((await platformBilling.listPlans(app.anon())).map((p) => [p.key, p.feeBps])).toEqual([['free', 1000], ['pro', 500], ['unlimited', 300]]);
+      // Gói cao hơn không được thu phí cao hơn gói thấp hơn.
+      await expect(platformBilling.savePlans(admin, { plans: table.map((p) => (p.key === 'unlimited' ? { ...p, feeBps: 600 } : p)) })).rejects.toThrow(/Phí giao dịch của gói Không giới hạn/);
+      // Không gửi phí thì giữ mức đang lưu.
+      await platformBilling.savePlans(admin, { plans: table.map(({ feeBps: _f, ...p }) => p) });
+      expect((await platformBilling.listPlans(app.anon())).find((p) => p.key === 'pro')?.feeBps).toBe(500);
+      // Hội đang ở gói đã ngừng bán vẫn thấy gói của mình trong danh sách chọn gói.
+      await app.ctx.db.update(communities).set({ planKey: 'starter', planEndsAt: new Date(Date.now() + 30 * DAY) }).where(eq(communities.id, VY));
+      expect((await platformBilling.communityPlanStatus(vy, VY)).plans.map((p) => p.key)).toEqual(['free', 'starter', 'pro', 'unlimited']);
+    } finally {
+      await app.ctx.db.update(communities).set({ planKey: 'free', planEndsAt: null }).where(eq(communities.id, VY));
+      await platformBilling.savePlans(admin, { plans: defaults() });
+    }
   });
 });

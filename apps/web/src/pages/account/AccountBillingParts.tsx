@@ -59,7 +59,7 @@ export function InvoiceModal({ row, buyer, onClose }: { row: BillingHistoryRow |
           <div className="flex items-start gap-3">
             <div className="flex-grow">
               <div className="serif text-[20px] font-extrabold">Hội Mình</div>
-              <div className="muted text-[12px]">Biên nhận thanh toán · không thu phí giao dịch</div>
+              <div className="muted text-[12px]">Biên nhận thanh toán</div>
             </div>
             <div className="text-right">
               <div className="font-semibold">{row.invoiceNumber ?? `HD-${row.orderId.slice(0, 8).toUpperCase()}`}</div>

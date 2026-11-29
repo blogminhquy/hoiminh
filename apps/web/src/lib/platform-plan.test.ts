@@ -1,10 +1,19 @@
-import { PLAN_DEFAULTS, formatBytes, type PlanDef } from '@hoiminh/contracts';
+import { formatBytes, type PlanDef } from '@hoiminh/contracts';
 import { describe, expect, it } from 'vitest';
 import { capLabel, capView, compareRows, storageView, openRowsFirst, cycleHint, cycleSaving, planBadge, planFeatureRows, priceLine, tierCards, upgradeSummary, type HoiPlan } from './platform-plan';
 
 const now = new Date('2026-11-11T03:00:00Z');
 const inDays = (n: number) => new Date(now.getTime() + n * 86_400_000).toISOString();
-const plans: PlanDef[] = PLAN_DEFAULTS.map((p) => ({ ...p, prices: { ...p.prices }, features: [...p.features] }));
+/**
+ * Bảng gói mẫu của tệp này: bốn gói đều bán, kỳ 3 tháng và 1 năm (như dữ liệu mẫu), để kiểm cách hiện thẻ gói, nâng gói và
+ * tặng ngày với một bậc thang đủ bốn bậc. Phí giao dịch 10%, 10%, 5%, 3%.
+ */
+const plans: PlanDef[] = [
+  { key: 'free', name: 'Miễn phí', prices: { monthly: 0, quarterly: 0, semiannual: 0, yearly: 0 }, memberCap: 100, features: [], feeBps: 1000 },
+  { key: 'starter', name: 'Khởi đầu', prices: { monthly: 0, quarterly: 297_000, semiannual: 0, yearly: 990_000 }, memberCap: 500, features: [], feeBps: 1000 },
+  { key: 'pro', name: 'Chuyên nghiệp', prices: { monthly: 0, quarterly: 897_000, semiannual: 0, yearly: 2_990_000 }, memberCap: 5_000, features: ['automation', 'affiliate', 'api'], feeBps: 500 },
+  { key: 'unlimited', name: 'Không giới hạn', prices: { monthly: 0, quarterly: 2_397_000, semiannual: 0, yearly: 7_990_000 }, memberCap: null, features: ['automation', 'affiliate', 'api'], feeBps: 300 },
+];
 /** Bảng gói sau khi quản trị nhập thêm giá: Khởi đầu bán đủ bốn kỳ, Chuyên nghiệp thêm 6 tháng, Không giới hạn ngừng bán 3 tháng. */
 const custom: PlanDef[] = plans.map((p) => (
   p.key === 'starter' ? { ...p, prices: { monthly: 119_000, quarterly: 297_000, semiannual: 549_000, yearly: 990_000 } }
@@ -83,8 +92,8 @@ describe('tierCards', () => {
     const [f, , pro, unlimited] = tierCards(plans, free, 10, 'yearly', now);
     expect(f!.features).toContainEqual({ text: 'Có từ gói Chuyên nghiệp: tự động hóa', on: false });
     expect(f!.features).toContainEqual({ text: 'Có từ gói Chuyên nghiệp: API', on: false });
-    expect(pro!.features.filter((x) => x.on).map((x) => x.text)).toEqual(['Mọi thứ của gói Khởi đầu', 'Không phí trên doanh thu', 'Tự động hóa', 'Affiliate', 'API']);
-    expect(unlimited!.features.map((x) => x.text)).toEqual(['Mọi thứ của gói Chuyên nghiệp', 'Không phí trên doanh thu']);
+    expect(pro!.features.filter((x) => x.on).map((x) => x.text)).toEqual(['Mọi thứ của gói Khởi đầu', 'Phí giao dịch 5% mỗi đơn', 'Tự động hóa', 'Affiliate', 'API']);
+    expect(unlimited!.features.map((x) => x.text)).toEqual(['Mọi thứ của gói Chuyên nghiệp', 'Phí giao dịch 3% mỗi đơn']);
     // Tên miền riêng không thuộc gói nào nữa (gói bổ sung, sắp ra mắt): không thẻ nào nhắc tới.
     for (const card of [f, pro, unlimited]) expect(card!.features.some((x) => /tên miền riêng/i.test(x.text))).toBe(false);
   });
@@ -135,9 +144,12 @@ describe('planFeatureRows', () => {
   it('mọi gói cùng các dòng, cùng thứ tự; chỉ khác mở hay khóa', () => {
     const rows = plans.map((p) => planFeatureRows(plans, p));
     const texts = rows.map((r) => r.map((x) => x.text));
-    for (const t of texts) expect(t).toEqual(texts[0]);
+    // Dòng thứ hai là phí giao dịch: cùng vị trí ở mọi thẻ (thẻ vẫn thẳng hàng), chữ ghi đúng mức của từng gói.
+    expect(texts.map((t) => t[1])).toEqual(['Phí giao dịch 10% mỗi đơn', 'Phí giao dịch 10% mỗi đơn', 'Phí giao dịch 5% mỗi đơn', 'Phí giao dịch 3% mỗi đơn']);
+    const others = (t: string[]) => t.filter((_, i) => i !== 1);
+    for (const t of texts) expect(others(t)).toEqual(others(texts[0]!));
     // Tên miền riêng không còn là dòng của bảng gói: nó là gói bổ sung, sắp ra mắt.
-    expect(texts[0]).toEqual(['Bán khóa học, sự kiện, sản phẩm và thu tiền', 'Không phí trên doanh thu', 'Tự động hóa', 'Affiliate', 'API']);
+    expect(texts[0]).toEqual(['Bán khóa học, sự kiện, sản phẩm và thu tiền', 'Phí giao dịch 10% mỗi đơn', 'Tự động hóa', 'Affiliate', 'API']);
     const [freeRows, , proRows, unlimitedRows] = rows;
     expect(freeRows!.map((x) => x.on)).toEqual([true, true, false, false, false]);
     expect(proRows!.every((x) => x.on)).toBe(true);

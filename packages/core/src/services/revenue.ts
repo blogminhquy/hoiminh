@@ -1,4 +1,4 @@
-// Doanh thu chủ hội (không phí giao dịch, cột Nợ affiliate), danh sách đơn hàng của hội, Cài đặt · Tổng quan, Cài đặt · Thanh toán (nhận tiền).
+// Doanh thu chủ hội (cột Nợ affiliate), danh sách đơn hàng của hội, Cài đặt · Tổng quan, Cài đặt · Thanh toán (nhận tiền).
 import { ORDER_VIEW_STATUSES, type DateRangeQuery, type OrderViewStatus, type OrdersQuery, type RevenueQuery } from '@hoiminh/contracts';
 import { and, desc, eq, sql, type SQL } from 'drizzle-orm';
 import { communities, communityMembers, onboardingProgress, orders, payments, posts, users } from '@hoiminh/db';

@@ -47,18 +47,37 @@ export interface PlanDef {
   /** Trần thành viên; null là không giới hạn. */
   memberCap: number | null;
   features: PlanFeature[];
+  /**
+   * Phí giao dịch Hội Mình tính trên mỗi đơn của hội, phần vạn (1000 = 10%). Tính trên toàn bộ tiền đơn; phí cổng thanh
+   * toán chủ hội chịu riêng. Kế hoạch ngày 28/11/2026: Miễn phí 10%, Chuyên nghiệp 5%, Không giới hạn 3%.
+   */
+  feeBps: number;
 }
 
 /**
- * Bảng gói mặc định, dùng khi database chưa có dòng nào cho một gói. Quản trị sửa giá, trần và tính năng ở Hệ thống.
- * Mặc định chỉ bán 3 tháng và 1 năm (như trước ngày 21/11/2026); 1 tháng và 6 tháng để 0 cho tới khi quản trị nhập giá.
+ * Bảng gói mặc định, dùng khi database chưa có dòng nào cho một gói. Quản trị sửa giá, trần, phí và tính năng ở Hệ thống.
+ * Kế hoạch ngày 28/11/2026: ba gói bán ra (Miễn phí, Chuyên nghiệp, Không giới hạn), kỳ 1 tháng và 1 năm (năm bằng 10 tháng).
+ * Gói Khởi đầu ngừng bán (mọi kỳ giá 0, nên không hiện ở trang mua gói); khóa `starter` giữ lại để hội đã mua dùng tới hết kỳ.
  */
 export const PLAN_DEFAULTS: readonly PlanDef[] = [
-  { key: 'free', name: 'Miễn phí', prices: { ...NO_PRICES }, memberCap: 100, features: [] },
-  { key: 'starter', name: 'Khởi đầu', prices: { monthly: 0, quarterly: 297_000, semiannual: 0, yearly: 990_000 }, memberCap: 500, features: [] },
-  { key: 'pro', name: 'Chuyên nghiệp', prices: { monthly: 0, quarterly: 897_000, semiannual: 0, yearly: 2_990_000 }, memberCap: 5_000, features: ['automation', 'affiliate', 'api'] },
-  { key: 'unlimited', name: 'Không giới hạn', prices: { monthly: 0, quarterly: 2_397_000, semiannual: 0, yearly: 7_990_000 }, memberCap: null, features: ['automation', 'affiliate', 'api'] },
+  { key: 'free', name: 'Miễn phí', prices: { ...NO_PRICES }, memberCap: 1_000, features: [], feeBps: 1000 },
+  { key: 'starter', name: 'Khởi đầu', prices: { ...NO_PRICES }, memberCap: 500, features: [], feeBps: 1000 },
+  { key: 'pro', name: 'Chuyên nghiệp', prices: { monthly: 399_000, quarterly: 0, semiannual: 0, yearly: 3_990_000 }, memberCap: 10_000, features: ['automation', 'affiliate', 'api'], feeBps: 500 },
+  { key: 'unlimited', name: 'Không giới hạn', prices: { monthly: 999_000, quarterly: 0, semiannual: 0, yearly: 9_990_000 }, memberCap: null, features: ['automation', 'affiliate', 'api'], feeBps: 300 },
 ];
+
+/** Phí giao dịch tối đa quản trị nhập được: 30%. */
+export const PLAN_FEE_MAX_BPS = 3000;
+
+/** Phí giao dịch dạng người đọc: 1000 thành "10%", 250 thành "2,5%". */
+export function planFeeText(feeBps: number): string {
+  return `${(feeBps / 100).toLocaleString('vi-VN', { maximumFractionDigits: 2 })}%`;
+}
+
+/** Phí giao dịch của một đơn, làm tròn xuống tới đồng. */
+export function planFeeOf(amountMinor: number, feeBps: number): number {
+  return Math.floor((Math.max(0, amountMinor) * Math.max(0, feeBps)) / 10_000);
+}
 
 /** Thứ bậc gói: số lớn hơn là gói cao hơn. Khóa lạ (gói cũ) xếp ngang Miễn phí. */
 export function planRank(key: string): number {
@@ -204,6 +223,14 @@ export function planQuote(i: PlanQuoteInput): PlanQuote {
 /** Gói trả phí còn bán ít nhất một kỳ. Bảng gói không kèm giá (dữ liệu cũ) thì coi như đang bán. */
 const onSale = (p: { prices?: PlanPrices }) => !p.prices || planCyclesOf({ prices: p.prices }).length > 0;
 
+/**
+ * Các gói hiện cho người mua: gói Miễn phí và các gói trả phí còn bán ít nhất một kỳ, theo thứ bậc. Gói ngừng bán (như
+ * Khởi đầu từ ngày 28/11/2026) không hiện; `keep` giữ thêm một gói dù đã ngừng bán (gói hội đang dùng, để còn hiện tên).
+ */
+export function plansOnSale<P extends Pick<PlanDef, 'key' | 'prices'>>(plans: readonly P[], keep?: PlanKey | null): P[] {
+  return plans.filter((p) => p.key === 'free' || p.key === keep || onSale(p));
+}
+
 /** Gói thấp nhất đang bán có một tính năng (để ghi "Có từ gói ..."). */
 export function lowestPlanWith(plans: ReadonlyArray<Pick<PlanDef, 'key' | 'name' | 'features'> & { prices?: PlanPrices }>, feature: PlanFeature): { key: PlanKey; name: string } | null {
   const hit = [...plans].sort((a, b) => planRank(a.key) - planRank(b.key)).find((p) => p.key !== 'free' && onSale(p) && p.features.includes(feature));
@@ -255,6 +282,8 @@ export const savePlansSchema = z.object({
     prices: planPricesSchema,
     memberCap: z.number().int().min(1).max(10_000_000).nullable(),
     features: z.array(planFeatureSchema).max(PLAN_FEATURES.length),
+    /** Phí giao dịch, phần vạn. Không gửi thì giữ mức đang lưu. */
+    feeBps: z.number().int().min(0).max(PLAN_FEE_MAX_BPS).optional(),
   })).min(1).max(PLAN_KEYS.length),
 });
 export type SavePlansInput = z.infer<typeof savePlansSchema>;

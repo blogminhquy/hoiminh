@@ -47,7 +47,7 @@ function Receiving() {
                     {d.account ? `Người mua chuyển khoản thẳng tới ${d.account.bankName} ${d.account.accountNumber} (${d.account.accountHolder}). ` : ''}
                     {(d.methods ?? []).some((m) => m !== 'sepay') ? `Người mua trả qua: ${(d.methods ?? []).map((m) => BUYER_METHOD_NAME[m]).join(', ')}, tiền về thẳng tài khoản của bạn. ` : ''}
                     {d.account ? (d.account.confirmMode === 'auto' ? 'Đơn tự xác nhận khi dịch vụ báo có của bạn gọi về. ' : 'Bạn kiểm tra tài khoản rồi bấm "Đã nhận tiền" cho từng đơn. ') : ''}
-                    Hội Mình không giữ tiền và không thu phí trên doanh thu.
+                    Hội Mình không giữ tiền của bạn. Phí giao dịch tính theo gói của hội.
                   </span>
                 </span>
               )

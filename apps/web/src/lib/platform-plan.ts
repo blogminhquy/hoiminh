@@ -2,7 +2,7 @@
 // (1 tháng, 3 tháng, 6 tháng, 1 năm) với giá riêng từng kỳ. Kỳ nào có giá 0 thì không bán và không hiện ở đây.
 // Hàm thuần dựng dữ liệu hiển thị cho thẻ ở Hội của tôi, trang chọn gói và màn nâng gói. Luật giá và ngày tặng
 // nằm ở @hoiminh/contracts (API dùng chung), ở đây chỉ đổi kết quả đó ra chữ.
-import { PLAN_CYCLE, PLAN_FEATURES, PLAN_FEATURE_LABEL, formatBytes, lowestPlanWith, planCyclesOf, planLowestPerMonth, planPerMonth, planPrice, planQuote, planRank, planSaving, planSells, soldCycles, type PlanCycle, type PlanDef, type PlanFeature, type PlanKey, type PlanQuote } from '@hoiminh/contracts';
+import { PLAN_CYCLE, PLAN_FEATURES, PLAN_FEATURE_LABEL, formatBytes, lowestPlanWith, planCyclesOf, planLowestPerMonth, planPerMonth, planPrice, planFeeText, planQuote, planSaving, planSells, soldCycles, type PlanCycle, type PlanDef, type PlanFeature, type PlanKey, type PlanQuote } from '@hoiminh/contracts';
 import { fmtDate, money } from './format';
 
 /** Số đầy đủ kiểu Việt Nam (5.000), không viết tắt thành 5k: trần thành viên phải đọc được chính xác. */
@@ -138,13 +138,17 @@ export interface TierCard {
   features: TierFeature[];
 }
 
+/** Dòng phí giao dịch trên thẻ gói: "Phí giao dịch 5% mỗi đơn". */
+export const feeLine = (p: Pick<PlanDef, 'feeBps'>) => `Phí giao dịch ${planFeeText(p.feeBps)} mỗi đơn`;
+
 function tierFeatures(plans: PlanDef[], p: PlanDef): TierFeature[] {
-  const i = planRank(p.key);
-  const below = plans[i - 1];
+  // Gói ngay bên dưới trong danh sách đang hiện (đã bỏ gói ngừng bán), không phải theo thứ bậc cố định của khóa gói.
+  const i = plans.findIndex((x) => x.key === p.key);
+  const below = i > 0 ? plans[i - 1] : undefined;
   const out: TierFeature[] = [];
   if (p.key === 'free') out.push({ text: 'Bán khóa học, sự kiện, sản phẩm và thu tiền', on: true });
   else if (below) out.push({ text: `Mọi thứ của gói ${below.name}`, on: true });
-  out.push({ text: 'Không phí trên doanh thu', on: true });
+  out.push({ text: feeLine(p), on: true });
   for (const f of PLAN_FEATURES) {
     const label = PLAN_FEATURE_LABEL[f];
     if (p.features.includes(f)) {
@@ -212,7 +216,7 @@ export interface PlanFeatureRow { text: string; on: boolean; from: string | null
 export function planFeatureRows(plans: PlanDef[], p: PlanDef): PlanFeatureRow[] {
   const rows: PlanFeatureRow[] = [
     { text: 'Bán khóa học, sự kiện, sản phẩm và thu tiền', on: true, from: null },
-    { text: 'Không phí trên doanh thu', on: true, from: null },
+    { text: feeLine(p), on: true, from: null },
   ];
   for (const f of PLAN_FEATURES) {
     const on = p.features.includes(f);
@@ -235,7 +239,7 @@ export function compareRows(plans: PlanDef[]): CompareRow[] {
     { label: 'Giới hạn thành viên', cells: plans.map((p) => plain(p.memberCap === null ? 'Không giới hạn' : num(p.memberCap))) },
     ...soldCycles(plans).map((c) => ({ label: `Trả ${cycleLabel(c)}`, cells: plans.map((p) => (p.key === 'free' ? plain(money(0)) : planSells(p, c) ? plain(money(planPrice(p, c))) : { text: 'Không bán', tone: 'off' as const })) })),
     { label: 'Bán hàng và thu tiền', cells: plans.map(() => ({ text: 'Có', tone: 'on' as const })) },
-    { label: 'Phí trên doanh thu', cells: plans.map(() => plain('0%')) },
+    { label: 'Phí giao dịch mỗi đơn', cells: plans.map((p) => plain(planFeeText(p.feeBps))) },
   ];
   for (const f of PLAN_FEATURES) rows.push({ label: PLAN_FEATURE_LABEL[f], cells: plans.map((p) => (p.features.includes(f) ? { text: 'Có', tone: 'on' as const } : { text: 'Khóa', tone: 'off' as const })) });
   return rows;

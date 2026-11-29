@@ -15,6 +15,7 @@ import { requireCommunityPermission } from '../permissions';
 import { audit } from './audit';
 import { elevated } from './automation-engine';
 import { applyRefund, confirmPayment, settlementOf } from './payments';
+import { communityPlan } from './plans';
 
 /** Tên cổng hiện cho người dùng. */
 export const METHOD_NAME: Record<PaymentProvider, string> = { sepay: 'Chuyển khoản QR', momo: 'MoMo', vnpay: 'VNPAY', paypal: 'PayPal', stripe: 'Thẻ Visa, Mastercard (Stripe)' };
@@ -26,7 +27,15 @@ export interface OwnerMethods {
   defaultMethod: PaymentProvider | null;
   bank: typeof communityPayoutAccounts.$inferSelect | null;
   gateways: GatewayRow[];
+  /**
+   * Cổng chủ hội đã cài xong và đang bật nhưng người mua chưa thấy vì gói của hội chưa mở (gói Miễn phí chỉ nhận chuyển
+   * khoản QR). Cổng và khóa vẫn giữ nguyên; lên gói trả phí là hiện lại ngay.
+   */
+  lockedByPlan: PaymentProvider[];
 }
+
+/** Gói Miễn phí chỉ nhận chuyển khoản QR; thẻ và ví (MoMo, VNPAY, PayPal, Stripe) có từ gói trả phí (chủ dự án chốt ngày 28/11/2026). */
+export const FREE_PLAN_METHODS: readonly PaymentProvider[] = ['sepay'];
 
 /**
  * Các cách thanh toán người mua dùng được ở một hội. Người mua không thuộc workspace của hội nên policy RLS không cho họ
@@ -34,17 +43,22 @@ export interface OwnerMethods {
  */
 export async function ownerPaymentMethods(ctx: Ctx, communityId: string): Promise<OwnerMethods> {
   return elevated(ctx, async () => {
-    const [bank, gateways, c] = await Promise.all([
+    const [bank, gateways, c, plan] = await Promise.all([
       ctx.db.query.communityPayoutAccounts.findFirst({ where: eq(communityPayoutAccounts.communityId, communityId) }),
       ctx.db.query.communityPaymentGateways.findMany({ where: eq(communityPaymentGateways.communityId, communityId) }),
       ctx.db.query.communities.findFirst({ where: eq(communities.id, communityId), columns: { defaultPaymentMethod: true } }),
+      communityPlan(ctx, communityId).catch(() => null),
     ]);
-    const methods: PaymentProvider[] = [];
-    if (bank?.enabled) methods.push('sepay');
+    const ready: PaymentProvider[] = [];
+    if (bank?.enabled) ready.push('sepay');
     // Cổng còn thiếu bước webhook thì chưa hiện: người mua trả xong mà cổng không báo về được thì đơn không tự mở quyền.
-    for (const p of OWNER_GATEWAYS) if (gateways.some((g) => g.provider === p && g.enabled && gatewayComplete(p, g.summary))) methods.push(p);
+    for (const p of OWNER_GATEWAYS) if (gateways.some((g) => g.provider === p && g.enabled && gatewayComplete(p, g.summary))) ready.push(p);
+    // Gói Miễn phí (kể cả hội trả phí đã hết hạn) chỉ có chuyển khoản QR. Không đọc được gói thì cũng chỉ cho QR: an toàn hơn mở hết.
+    const free = !plan || plan.key === 'free';
+    const methods = free ? ready.filter((m) => FREE_PLAN_METHODS.includes(m)) : ready;
+    const lockedByPlan = ready.filter((m) => !methods.includes(m));
     const want = c?.defaultPaymentMethod as PaymentProvider | null | undefined;
-    return { methods, defaultMethod: want && methods.includes(want) ? want : methods[0] ?? null, bank: bank ?? null, gateways };
+    return { methods, defaultMethod: want && methods.includes(want) ? want : methods[0] ?? null, bank: bank ?? null, gateways, lockedByPlan };
   });
 }
 

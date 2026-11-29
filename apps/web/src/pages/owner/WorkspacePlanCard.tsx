@@ -15,7 +15,7 @@ export function PlanCard({ d }: { d: WorkspaceHome }) {
   return (
     <div className="card card-invert flex flex-col gap-2.5 flex-1" style={{ padding: '20px 24px' }}>
       <div className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.06em]" style={{ color: T.gold }}><Sparkles size={16} className="flex-shrink-0" />Gói của các hội</div>
-      <div className="text-[13px]" style={{ color: T.sideText }}>Mỗi gói dùng cho một hội. Không thu phí trên doanh thu.</div>
+      <div className="text-[13px]" style={{ color: T.sideText }}>Mỗi gói dùng cho một hội. Gói càng cao, phí giao dịch càng thấp.</div>
       <div className="flex flex-col">
         {d.owned.map((c) => {
           const badge = planBadge(c.plan);
