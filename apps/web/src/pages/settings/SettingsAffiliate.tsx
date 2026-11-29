@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { LedgerNotice } from '@/components/PayoutQueue';
 import { LoadingBlock } from '@/components/QueryState';
+import { SourceReport } from '@/components/SourceReport';
 import { api, errorMessage } from '@/lib/api';
 import { useShell } from '@/lib/community';
 import { AffiliateTabs } from './AffiliateTabs';
@@ -55,6 +56,7 @@ export default function Page() {
           </div>
         </div>
       </div>
+      <SourceReport url={`/v1/communities/${shell.community.id}/affiliate/sources`} queryKey={['affiliate-settings', shell.community.id]} title="Khách đến từ đâu" hint="Lượt bấm link của mọi affiliate trong hội và đơn có hoa hồng, theo nguồn." commissionLabel="Trả affiliate" />
     </>
   );
 }

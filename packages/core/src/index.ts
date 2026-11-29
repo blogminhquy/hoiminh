@@ -44,6 +44,7 @@ export * as paymentsService from './services/payments';
 export * as subscriptions from './services/subscriptions';
 export * as entitlements from './services/entitlements';
 export * as affiliate from './services/affiliate';
+export * as affiliateSources from './services/affiliate-sources';
 export * as partners from './services/partners';
 export * as courseShare from './services/course-share';
 export * as referralCodes from './services/referral-codes';

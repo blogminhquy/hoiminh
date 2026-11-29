@@ -1,6 +1,6 @@
 // /v1/admin: quản trị hệ thống (super admin).
 import { addStickersSchema, adminCommunityActionSchema, adminMatchReconciliationSchema, adminProviderUpdateSchema, adminUserActionSchema, dateRangeQuerySchema, paymentProviderSchema, savePlansSchema, stickerOrderSchema, stickerPackSchema, stickerPackUpdateSchema, updateStickerSchema } from '@hoiminh/contracts';
-import { admin, affiliate, featureFlags, infra, partners, platformBilling, releases, requireSuperAdmin, safety, stickers, withdrawals } from '@hoiminh/core';
+import { admin, affiliate, affiliateSources, featureFlags, infra, partners, platformBilling, releases, requireSuperAdmin, safety, stickers, withdrawals } from '@hoiminh/core';
 import { affiliatePrograms } from '@hoiminh/db';
 import { eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -67,6 +67,9 @@ adminRoutes.get('/affiliate', async (c) => {
   const partners = (await ctx.db.execute(sql`select a.id, a.affiliate_code, a.commission_rate_bps, a.signup_count, a.paid_count, u.name, u.handle, u.avatar_url, u.cover_color from affiliate_accounts a join users u on u.id = a.user_id where a.program_id = ${program.id} order by a.paid_count desc limit 10`)) as unknown;
   return c.json({ program, stats, partners: Array.isArray(partners) ? partners : ((partners as { rows?: unknown[] }).rows ?? []), ...(await withdrawals.payoutQueue(ctx, program.id)) });
 });
+// Nguồn traffic của chương trình nền tảng và từng chỗ đặt link của Hội Mình (tham số pl).
+const sourceDays = z.object({ days: z.coerce.number().int().min(1).max(365).optional() });
+adminRoutes.get('/affiliate/sources', async (c) => c.json(await affiliateSources.platformSources(c.get('ctx'), await parse(sourceDays, query(c)))));
 adminRoutes.patch('/affiliate', async (c) => {
   const ctx = c.get('ctx');
   const program = await platformProgram(c);

@@ -1,6 +1,6 @@
 // /v1/me: tài khoản, hồ sơ, badge, khu học tập, gói và thanh toán, hội của tôi, affiliate (ví, rút tiền), thông báo, tin nhắn.
 import { archiveConversationSchema, changePasswordSchema, notificationPrefsSchema, payoutProfileInputSchema, pinConversationSchema, reactMessageSchema, reportUserSchema, requestWithdrawalSchema, sendMessageSchema, setReferralCodeSchema, updateProfileSchema, workspaceTeamInviteSchema } from '@hoiminh/contracts';
-import { affiliate, attachments, auth, featureFlags, learner, messaging, notifications, paymentsService, push, referralCodes, safety, shell, subscriptions, totp, users, withdrawals, workspaces, requireUser } from '@hoiminh/core';
+import { affiliate, affiliateSources, attachments, auth, featureFlags, learner, messaging, notifications, paymentsService, push, referralCodes, safety, shell, subscriptions, totp, users, withdrawals, workspaces, requireUser } from '@hoiminh/core';
 import { files } from '@hoiminh/db';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
@@ -93,6 +93,9 @@ meRoutes.get('/affiliate/:programId', async (c) => {
   const history = await withdrawals.myWithdrawals(ctx, c.req.param('programId'));
   return c.json({ ...wallet, withdrawals: history.map((w) => ({ ...w, payoutSnapshotEncrypted: undefined })) });
 });
+// Nguồn traffic của chính tôi trong một chương trình (lượt bấm, đơn, doanh số, hoa hồng theo nguồn).
+const sourceDays = z.object({ days: z.coerce.number().int().min(1).max(365).optional() });
+meRoutes.get('/affiliate/:programId/sources', async (c) => c.json(await affiliateSources.mySources(c.get('ctx'), c.req.param('programId'), await parse(sourceDays, query(c)))));
 meRoutes.put('/affiliate/:programId/payout-profile', async (c) => {
   const input = await parse(payoutProfileInputSchema, await body(c));
   return c.json(await withdrawals.setPayoutProfile(c.get('ctx'), c.req.param('programId'), input));
