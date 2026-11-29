@@ -22,6 +22,8 @@ export const plans = pgTable('plans', {
   trialDays: integer('trial_days').notNull().default(0),
   quotas: jsonb('quotas').$type<Record<string, number | null>>().notNull().default({}),
   features: jsonb('features').$type<string[]>().notNull().default([]),
+  /** Phí giao dịch của gói, phần vạn (1000 = 10%). null ở dòng có trước ngày 28/11/2026: khi đó lấy mức mặc định của gói. */
+  feeBps: integer('fee_bps'),
   /** Không còn dùng: gói chỉ thu qua thanh toán trong Hội Mình. Ba cột giữ lại để không phải xóa dữ liệu. */
   paymentMode: text('payment_mode').$type<'gateway' | 'link'>().notNull().default('gateway'),
   monthlyPayUrl: text('monthly_pay_url'),

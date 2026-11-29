@@ -96,6 +96,8 @@ export async function payoutSetup(ctx: Ctx, communityId: string) {
     account: account ? view(ctx, account) : null,
     gateways: OWNER_GATEWAYS.map((p) => gatewayView(ctx, p, methods.gateways.find((g) => g.provider === p))),
     methods: methods.methods,
+    /** Cổng đã cài nhưng người mua chưa thấy vì gói Miễn phí chỉ nhận chuyển khoản QR. */
+    lockedByPlan: methods.lockedByPlan,
     defaultMethod: methods.defaultMethod,
     banks: VIETNAM_BANKS.map((b) => ({ code: b.code, name: b.name })),
     received30Minor: Number(sum?.received ?? 0),

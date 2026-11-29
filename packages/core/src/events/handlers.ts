@@ -13,6 +13,7 @@ import { applyPendingGrantsForUser, elevated } from '../services/automation-engi
 import { grant } from '../services/entitlements';
 import { notify } from '../services/notifications';
 import { activatePlatformPurchase } from '../services/platform-billing';
+import { recordFeeForOrder, settleFeesForOrder } from '../services/platform-fees';
 import { activateTierPurchase } from '../services/subscriptions';
 import { dispatch } from '../services/webhooks-out';
 
@@ -99,7 +100,11 @@ export function registerHandlers(app: AppContext): void {
     const order = await c.db.query.orders.findFirst({ where: eq(orders.id, p.orderId) });
     const user = await userOf(c, p.userId);
     if (!order || !user) return;
-    const meta = order.metadata as { cycle?: 'monthly' | 'yearly' | 'one_time' | 'quarterly' | 'semiannual'; months?: number; title?: string; communitySlug?: string; productSlug?: string; kind?: string; planKey?: string; planCommunityId?: string };
+    const meta = order.metadata as { cycle?: 'monthly' | 'yearly' | 'one_time' | 'quarterly' | 'semiannual'; months?: number; title?: string; communitySlug?: string; productSlug?: string; kind?: string; planKey?: string; planCommunityId?: string; feeEntryIds?: unknown; feeMinor?: unknown };
+    // Phần phí giao dịch gộp trong đơn trả cho Hội Mình (đơn trả phí, hoặc đơn mua gói kèm phí).
+    const feeIds = Array.isArray(meta.feeEntryIds) ? meta.feeEntryIds.filter((x): x is string => typeof x === 'string') : [];
+    const feeMinor = Number(meta.feeMinor ?? 0) || 0;
+    const isFeeOrder = p.targetType === 'platform' && meta.kind === 'fee';
     const paidAt = order.paidAt ?? c.now();
     if (p.targetType === 'tier' && p.communityId) {
       await activateTierPurchase(c, { orderId: order.id, userId: p.userId, communityId: p.communityId, tierId: p.targetId, cycle: meta.cycle === 'yearly' || meta.cycle === 'one_time' ? meta.cycle : 'monthly', months: Number.isInteger(meta.months) ? meta.months : null, amountMinor: p.amountMinor, provider: p.provider, affiliateAccountId: p.affiliateAccountId, paidAt });
@@ -112,11 +117,20 @@ export function registerHandlers(app: AppContext): void {
       }
       // V2 (mục 153): người ngoài hội mua lẻ KHÔNG bị tự thêm vào hội nữa. Quyền học đã nằm ở entitlement,
       // và Khu học tập /hoc phục vụ được người có 0 hội. Muốn vào hội thì tự bấm ở lời mời trên Khu học tập.
+    } else if (isFeeOrder) {
+      // Đơn trả phí giao dịch: các dòng phí của đơn chuyển sang đã trả. Không kích hoạt gói.
+      await settleFeesForOrder(c, order.id, feeIds);
     } else if (p.targetType === 'platform' && meta.planCommunityId && isPlanKey(meta.planKey ?? '')) {
       // Gói Hội Mình cho một hội: hội và gói nằm trong metadata của đơn (đơn gói không gắn community_id để không lẫn vào doanh thu của hội).
       await activatePlatformPurchase(c, { communityId: meta.planCommunityId, planKey: meta.planKey as PlanKey, cycle: planCycle(meta.cycle), orderId: order.id, paidAt, provider: p.provider, userId: p.userId });
+      if (feeIds.length) await settleFeesForOrder(c, order.id, feeIds);
     }
-    await createCommissionForPayment(c, { paymentId: p.paymentId, orderId: p.orderId, userId: p.userId, communityId: p.communityId, workspaceId: p.workspaceId, amountMinor: p.amountMinor, targetType: p.targetType, affiliateAccountId: p.affiliateAccountId });
+    // Phí giao dịch của Hội Mình trên đơn của hội. Lỗi ở đây không được làm hỏng việc mở quyền cho người mua.
+    if ((p.targetType === 'tier' || p.targetType === 'product') && p.communityId) {
+      await recordFeeForOrder(c, order.id).catch((err) => c.log.warn('fees.record_failed', { orderId: order.id, err: String(err) }));
+    }
+    // Hoa hồng affiliate nền tảng chỉ tính trên tiền gói, không bao giờ trên phí giao dịch (chủ dự án chốt ngày 28/11/2026).
+    if (!isFeeOrder) await createCommissionForPayment(c, { paymentId: p.paymentId, orderId: p.orderId, userId: p.userId, communityId: p.communityId, workspaceId: p.workspaceId, amountMinor: Math.max(0, p.amountMinor - feeMinor), targetType: p.targetType, affiliateAccountId: p.affiliateAccountId });
     const community = await communityOf(c, p.communityId);
     // Người mua lẻ không phải thành viên: gửi về Khu học tập, vì khung hội sẽ chặn họ ở cửa.
     const isMember = p.communityId

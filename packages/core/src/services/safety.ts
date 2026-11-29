@@ -2,9 +2,9 @@
 // Chặn: hai bên không nhắn được cho nhau cho tới khi người chặn bỏ chặn. Báo cáo: tới quản trị hệ thống xem xét.
 import { and, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import { conversationParticipants, userBlocks, userReports, users, type UserReportReason } from '@hoiminh/db';
+import { communities, conversationParticipants, orders, userBlocks, userReports, users, workspaces, type UserReportReason } from '@hoiminh/db';
 import type { Ctx } from '../context';
-import { forbidden, notFound } from '../errors';
+import { forbidden, invalidState, notFound } from '../errors';
 import { requireSuperAdmin, requireUser } from '../permissions';
 import { notify } from './notifications';
 
@@ -57,6 +57,20 @@ export async function reportUser(ctx: Ctx, input: { userId: string; conversation
   const admins = await ctx.db.select({ id: users.id }).from(users).where(eq(users.isSuperAdmin, true));
   for (const a of admins) await notify(ctx, { userId: a.id, kind: 'admin.user_report', category: 'system', title: `Có báo cáo mới về ${name}: ${REPORT_REASON_LABELS[input.reason]}`, link: '/he-thong/bao-cao' });
   return { id: row!.id };
+}
+
+/**
+ * Người mua báo lừa đảo về một đơn đã trả trong một hội (chủ dự án yêu cầu ngày 28/11/2026). Báo cáo đi vào cùng hàng chờ
+ * báo cáo người dùng của quản trị (lý do "lừa đảo", người bị báo là chủ hội, kèm mã đơn và tên hội); quản trị xem xét và có thể
+ * khóa hội. Hội Mình không giữ tiền nên không hoàn tiền thay người bán. Chỉ người đã mua đơn đó mới báo được.
+ */
+export async function reportOrderScam(ctx: Ctx, orderId: string, input: { detail?: string }): Promise<{ id: string }> {
+  const me = requireUser(ctx);
+  const [row] = await ctx.db.select({ o: orders, community: { id: communities.id, name: communities.name }, ownerUserId: workspaces.ownerUserId }).from(orders).innerJoin(communities, eq(communities.id, orders.communityId)).innerJoin(workspaces, eq(workspaces.id, communities.workspaceId)).where(eq(orders.id, orderId)).limit(1);
+  if (!row || row.o.customerUserId !== me) throw notFound('Không tìm thấy đơn hàng');
+  if (row.o.status !== 'paid' && row.o.status !== 'refunded') throw invalidState('Chỉ báo được đơn đã thanh toán');
+  const note = (input.detail ?? '').trim().slice(0, 800);
+  return reportUser(ctx, { userId: row.ownerUserId, reason: 'scam', detail: `Đơn ${row.o.reference} ở hội ${row.community.name} (${row.o.totalMinor.toLocaleString('vi-VN')}đ)${note ? `: ${note}` : ''}` });
 }
 
 /** Danh sách báo cáo người dùng cho quản trị hệ thống (mới nhất trước). */

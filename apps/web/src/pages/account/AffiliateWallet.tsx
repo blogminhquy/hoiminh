@@ -6,6 +6,7 @@ import { Handshake } from 'lucide-react';
 import { useEffect } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { QueryState } from '@/components/QueryState';
+import { SourceReport } from '@/components/SourceReport';
 import { defaultProgramId, readRememberedProgram, rememberProgram, type AffiliateProgram, type LinkTarget } from '@/lib/affiliate-link';
 import { api } from '@/lib/api';
 import { durationText } from '@/lib/partners';
@@ -60,6 +61,7 @@ export default function Page() {
                 <WithdrawCard key={`${w.programId}:${w.availableMinor}`} programId={w.programId} availableMinor={w.availableMinor} minWithdrawalMinor={w.minWithdrawalMinor} hasProfile={Boolean(w.maskedAccount)} payerName={w.payerName} onDone={() => void refresh()} />
               </div>
               <WithdrawalsTable rows={w.withdrawals} onChanged={() => void refresh()} />
+              <SourceReport url={`/v1/me/affiliate/${w.programId}/sources`} queryKey={['wallet', w.programId]} title="Khách của bạn đến từ đâu" hint="Lượt bấm link của bạn và đơn có hoa hồng, theo nguồn: Facebook, Zalo, YouTube, trong Hội Mình..." />
               <CommissionsTable rows={w.recentCommissions} />
             </>
           )}

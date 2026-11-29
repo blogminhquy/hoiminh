@@ -7,6 +7,7 @@ import { Link } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { LedgerNotice, PayoutQueue, type PayoutRequest } from '@/components/PayoutQueue';
 import { QueryState } from '@/components/QueryState';
+import { SourceReport } from '@/components/SourceReport';
 import { api, errorMessage } from '@/lib/api';
 import { downloadFromApi } from '@/lib/download';
 
@@ -59,6 +60,7 @@ export default function Page() {
                 <WalletBox label="Đã trả tháng này" value={money(d.stats.paidThisMonthMinor)} hint={`${d.stats.paidCountThisMonth} lần chuyển khoản`} />
               </div>
               <PayoutQueue queue={d.queue} history={d.history} onChanged={refresh} />
+              <SourceReport url="/v1/admin/affiliate/sources" queryKey={['admin', 'affiliate']} title="Nguồn của affiliate nền tảng" hint="Lượt bấm link nền tảng và đơn mua gói có hoa hồng, theo nguồn; kèm từng chỗ đặt link của Hội Mình." />
             </div>
             <div className="flex-1 flex flex-col gap-3">
               <ProgramForm p={d.program} onSaved={refresh} />

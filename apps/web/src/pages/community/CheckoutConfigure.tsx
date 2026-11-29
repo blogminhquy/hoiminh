@@ -179,7 +179,7 @@ export function CheckoutConfigure({ shell, tierKey, productId, initialCycle, ini
           )}
         </div>
       </div>
-      <div className="text-[14px] leading-snug flex items-start justify-center gap-1.5" style={{ color: T.ink2 }}><ShieldCheck size={18} className="flex-shrink-0 mt-0.5" /><span>Hội Mình không thu phí giao dịch và không giữ tiền của bạn</span></div>
+      <div className="text-[14px] leading-snug flex items-start justify-center gap-1.5" style={{ color: T.ink2 }}><ShieldCheck size={18} className="flex-shrink-0 mt-0.5" /><span>Người bán là chủ hội <strong>{c.name}</strong>. Tiền của bạn chuyển thẳng tới người bán, Hội Mình không giữ tiền; hoàn tiền do người bán thực hiện theo chính sách của hội.</span></div>
     </CheckoutFrame>
   );
 }

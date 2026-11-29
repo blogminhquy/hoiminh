@@ -163,6 +163,14 @@ export const BUSINESS = {
   leaderboardSnapshotMinutes: 10,
   /** Số câu hỏi khi tham gia tối đa. */
   maxJoinQuestions: 3,
+  /** Phí giao dịch (kế hoạch 28/11/2026): gói Miễn phí nợ tới mức này thì tạm dừng nhận đơn mới cho tới khi trả hoặc lên gói. */
+  feeDebtCapMinor: 1_000_000,
+  /** Gói trả phí nợ phí tới mức này thì thu sớm: hạn trả còn 7 ngày, không chờ tới ngày 7 tháng sau. */
+  feeEarlyThresholdMinor: 2_000_000,
+  /** Phí của một tháng hạn trả tới hết ngày này của tháng sau (giờ Việt Nam). */
+  feeDueDayOfMonth: 7,
+  /** Thu sớm: số ngày để trả kể từ lúc nợ vượt ngưỡng. */
+  feeEarlyDueDays: 7,
   /** Nhắc gia hạn gói Hội Mình trước N ngày (giá và trần của bốn gói nằm ở bảng plans, mặc định ở @hoiminh/contracts). */
   planReminderDays: [7, 3, 1],
   /** Tiền tệ mặc định. */

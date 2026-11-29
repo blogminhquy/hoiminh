@@ -10,6 +10,7 @@ import { Lock } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { QueryState } from '@/components/QueryState';
+import { FEE_BILLING_FLAG, FeeBillingCard } from './FeeBillingCard';
 import { api, errorMessage } from '@/lib/api';
 import { fmtShortMoney } from '@/lib/format';
 import { num as fmtCount } from '@/lib/platform-plan';
@@ -26,22 +27,25 @@ const FLAG_EFFECT: Record<string, string> = { store: 'tắt: ẩn tab Cửa hàn
 const NO_EFFECT = new Set(['realtime_chat', 'go_live', 'gamification']);
 /** Công tắc toàn hệ thống (không phải tính năng của hội): có thẻ riêng ở trang Gói nền tảng, không nằm trong danh sách tính năng. */
 const INSTALL_GATE = 'install_gate';
-const isFeature = (f: { key: string }) => !NO_EFFECT.has(f.key) && f.key !== INSTALL_GATE;
+const isFeature = (f: { key: string }) => !NO_EFFECT.has(f.key) && f.key !== INSTALL_GATE && f.key !== FEE_BILLING_FLAG;
 
 /** Luật đã chốt trong kế hoạch 11/11/2026: nằm trong mã, không sửa ở màn này. */
 const FIXED_RULES = [
-  'Không thu phí trên doanh thu ở mọi gói.',
+  'Phí giao dịch tính trên mỗi đơn của hội, theo gói (cột Phí giao dịch). Phí cổng thanh toán chủ hội chịu riêng. Gói cao hơn không được có phí cao hơn gói thấp hơn.',
   'Không có dùng thử. Mỗi tài khoản một hội miễn phí, hội thứ hai trở đi trả ngay khi tạo.',
   'Mọi gói đều bán hàng và thu tiền được.',
   'Chạm trần thành viên thì không nhận thêm người mới, không xóa ai.',
   'Nâng gói thì số ngày còn lại của gói cũ được tặng sang gói mới.',
 ];
 
-interface Draft { key: PlanKey; name: string; prices: Record<PlanCycle, string>; cap: string; features: PlanFeature[] }
+interface Draft { key: PlanKey; name: string; prices: Record<PlanCycle, string>; cap: string; features: PlanFeature[]; /** Phí giao dịch dạng phần trăm gõ tay, ví dụ "5" hay "2,5". */ fee: string }
 const digits = (v: string, max: number) => v.replace(/\D/g, '').slice(0, max);
-const toDraft = (p: PlanDef): Draft => ({ key: p.key, name: p.name, prices: Object.fromEntries(PLAN_CYCLES.map((c) => [c, String(p.prices[c] ?? 0)])) as Record<PlanCycle, string>, cap: p.memberCap === null ? '' : String(p.memberCap), features: [...p.features] });
+const toDraft = (p: PlanDef): Draft => ({ key: p.key, name: p.name, prices: Object.fromEntries(PLAN_CYCLES.map((c) => [c, String(p.prices[c] ?? 0)])) as Record<PlanCycle, string>, cap: p.memberCap === null ? '' : String(p.memberCap), features: [...p.features], fee: String(p.feeBps / 100).replace('.', ',') });
 const toPrices = (d: Draft): PlanPrices => Object.fromEntries(PLAN_CYCLES.map((c) => [c, d.key === 'free' ? 0 : Number(d.prices[c] || 0)])) as PlanPrices;
 const sameDraft = (a: Draft[], b: Draft[]) => JSON.stringify(a) === JSON.stringify(b);
+/** "2,5" thành 250 phần vạn; ô trống là 0. Chỉ nhận số và một dấu phẩy hoặc chấm, tối đa hai chữ số lẻ. */
+const feeBpsOf = (fee: string) => Math.round(Number(fee.replace(',', '.') || 0) * 100);
+const feeInput = (v: string) => v.replace(/[^\d.,]/g, '').replace('.', ',').replace(/,(?=.*,)/g, '').replace(/^(\d{0,2})(,\d{0,2})?.*$/, '$1$2');
 const inputStyle = { height: 48, border: `1px solid ${T.line2}`, background: T.surface, borderRadius: 10, fontSize: 17, fontWeight: 700, textAlign: 'right' as const, padding: '0 14px', width: '100%' };
 
 /** Bảng bốn gói: sửa giá từng kỳ, trần thành viên và tính năng của từng gói, lưu cả bảng một lần. */
@@ -51,7 +55,7 @@ function PlanTable({ stats }: { stats: Stats }) {
   const [rows, setRows] = useState<Draft[]>(saved);
   const patch = (key: PlanKey, change: Partial<Draft>) => setRows((list) => list.map((r) => (r.key === key ? { ...r, ...change } : r)));
   const m = useMutation({
-    mutationFn: () => api.put<PlanDef[]>('/v1/admin/plans', { plans: rows.map((r) => ({ key: r.key, prices: toPrices(r), memberCap: r.cap ? Number(r.cap) : null, features: r.features })) }),
+    mutationFn: () => api.put<PlanDef[]>('/v1/admin/plans', { plans: rows.map((r) => ({ key: r.key, prices: toPrices(r), memberCap: r.cap ? Number(r.cap) : null, features: r.features, feeBps: feeBpsOf(r.fee) })) }),
     onSuccess: (list) => { setRows(list.map(toDraft)); void qc.invalidateQueries({ queryKey: ['admin', 'plans'] }); void qc.invalidateQueries({ queryKey: ['plans'] }); },
   });
   const dirty = !sameDraft(rows, saved);
@@ -84,6 +88,10 @@ function PlanTable({ stats }: { stats: Stats }) {
                 })}
                 {!free && <span className="text-[14px]" style={{ color: T.ink3 }}>Kỳ nào để 0 thì không bán, trang mua gói không hiện kỳ đó.</span>}
               </div>
+              <label className="flex flex-col gap-1.5">
+                <span className="text-[14px] font-semibold">Phí giao dịch mỗi đơn (%)</span>
+                <input type="text" inputMode="decimal" aria-label={`Phí giao dịch, gói ${r.name}`} value={r.fee} onChange={(e) => patch(r.key, { fee: feeInput(e.target.value) })} style={inputStyle} />
+              </label>
               <label className="flex flex-col gap-1.5">
                 <span className="text-[14px] font-semibold">Trần thành viên</span>
                 <input type="text" inputMode="numeric" aria-label={`Trần thành viên, gói ${r.name}`} value={r.cap} placeholder="Không giới hạn" onChange={(e) => patch(r.key, { cap: digits(e.target.value, 7) })} style={inputStyle} />
@@ -164,6 +172,7 @@ export default function Page() {
           </div>
         </div>
       </div>
+      <FeeBillingCard />
       <div className="card flex flex-col gap-2.5" style={{ padding: '18px 20px' }}>
         <span className="font-semibold text-[16px]">Luật cố định, không sửa ở đây</span>
         {FIXED_RULES.map((r) => (

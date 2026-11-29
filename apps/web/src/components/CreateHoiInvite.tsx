@@ -42,7 +42,7 @@ export function CreateHoiInvite({ dismissible = false }: { dismissible?: boolean
         <span className="inline-flex items-center justify-center rounded-full flex-shrink-0" style={{ width: 44, height: 44, background: T.goldSoft, color: T.goldText }}><Sparkles size={22} aria-hidden="true" /></span>
         <div className="flex flex-col gap-1 min-w-0">
           <h2 id="create-hoi-invite" className="m-0 text-[19px] font-extrabold" style={{ color: T.ink }}>Tạo hội của bạn, miễn phí</h2>
-          <p className="m-0 text-[16px] leading-[1.55]" style={{ color: T.ink2 }}>Bạn có kiến thức hay kinh nghiệm muốn chia sẻ? Mở một hội như hội bạn đang tham gia: bán khóa học, sự kiện, tiền về thẳng tài khoản của bạn. Không cần thẻ, không phí trên doanh thu.</p>
+          <p className="m-0 text-[16px] leading-[1.55]" style={{ color: T.ink2 }}>Bạn có kiến thức hay kinh nghiệm muốn chia sẻ? Mở một hội như hội bạn đang tham gia: bán khóa học, sự kiện, tiền về thẳng tài khoản của bạn. Không cần thẻ, chỉ tính phí khi bạn bán được hàng.</p>
         </div>
       </div>
       <Link to="/tao-hoi" className="btn btn-primary self-start" style={{ minHeight: 48, fontSize: 16 }}>Tạo hội của bạn</Link>

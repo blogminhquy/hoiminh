@@ -17,6 +17,7 @@ import { ORDER_TABS, orderTabOf, type OrderFilters, type OrderTab } from '@/lib/
 import { BUYER_METHOD_NAME } from '@/lib/payment-methods';
 import type { PaymentProvider } from '@hoiminh/contracts';
 import { PendingOrders, payoutSetupQuery } from '@/pages/settings/PayoutParts';
+import { FeeCard } from './FeeCard';
 import { OrdersTab, StatsTab } from './OrdersParts';
 
 interface Payout { ready: boolean; account: { bankName: string; accountNumber: string; accountHolder: string; confirmMode: 'manual' | 'auto' } | null; /** Các cách người mua đang thấy. */ methods?: PaymentProvider[]; received30Minor: number; pendingCount: number; pendingMinor: number; affiliatePendingMinor: number; affiliatePendingCount: number; ownerName: string }
@@ -47,7 +48,7 @@ function Receiving() {
                     {d.account ? `Người mua chuyển khoản thẳng tới ${d.account.bankName} ${d.account.accountNumber} (${d.account.accountHolder}). ` : ''}
                     {(d.methods ?? []).some((m) => m !== 'sepay') ? `Người mua trả qua: ${(d.methods ?? []).map((m) => BUYER_METHOD_NAME[m]).join(', ')}, tiền về thẳng tài khoản của bạn. ` : ''}
                     {d.account ? (d.account.confirmMode === 'auto' ? 'Đơn tự xác nhận khi dịch vụ báo có của bạn gọi về. ' : 'Bạn kiểm tra tài khoản rồi bấm "Đã nhận tiền" cho từng đơn. ') : ''}
-                    Hội Mình không giữ tiền và không thu phí trên doanh thu.
+                    Hội Mình không giữ tiền của bạn. Phí giao dịch tính theo gói của hội.
                   </span>
                 </span>
               )
@@ -85,6 +86,7 @@ export default function Page() {
         <div className="muted text-[15px]">Đơn chờ xác nhận, thống kê doanh thu và mọi đơn của hội. Cách khách thanh toán chỉnh ở <Link to={`/${shell.community.slug}/cai-dat/gia`} className="font-semibold">Cài đặt hội, mục Bán hàng</Link>.</div>
       </div>
       {canReceive && <Receiving />}
+      {canReceive && <FeeCard />}
       {canOrders && (
         <>
           <div className="seg order-tabs" role="tablist" aria-label="Quản lý đơn hàng">

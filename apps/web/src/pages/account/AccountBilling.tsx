@@ -9,7 +9,7 @@ import { QueryState } from '@/components/QueryState';
 import { api, errorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { fmtDate } from '@/lib/format';
-import { HistoryTable, InvoiceModal, RefundModal, providerLabel, type BillingHistoryRow } from './AccountBillingParts';
+import { HistoryTable, InvoiceModal, RefundModal, ScamReportModal, providerLabel, type BillingHistoryRow } from './AccountBillingParts';
 
 interface CommunityLite { id: string; name: string; slug: string; logoMark: string; logoColor: string; logoUrl?: string | null }
 interface Sub { id: string; status: 'active' | 'cancelling' | 'past_due'; billingCycle: 'monthly' | 'yearly'; /** Số tháng của kỳ đang chạy. Gói mua trước khi có kỳ hạn thì null. */ periodMonths?: number | null; amountMinor: number; currentPeriodEnd: string; cancelAtPeriodEnd: boolean; provider: string | null; community: CommunityLite | null; tier: { name: string; key: string } | null }
@@ -37,8 +37,10 @@ export default function Page() {
   const q = useQuery({ queryKey: ['billing'], queryFn: () => api.get<Billing>('/v1/me/billing') });
   const [invoice, setInvoice] = useState<BillingHistoryRow | null>(null);
   const [refund, setRefund] = useState<BillingHistoryRow | null>(null);
+  const [report, setReport] = useState<BillingHistoryRow | null>(null);
   const refresh = () => qc.invalidateQueries({ queryKey: ['billing'] });
   const toggle = useMutation({ mutationFn: (s: Sub) => api.post(`/v1/me/subscriptions/${s.id}/${s.status === 'cancelling' || s.cancelAtPeriodEnd ? 'resume' : 'cancel'}`, {}), onSuccess: () => void refresh() });
+  const reportM = useMutation({ mutationFn: (p: { orderId: string; detail: string }) => api.post(`/v1/me/orders/${p.orderId}/report-scam`, { detail: p.detail }) });
   const refundM = useMutation({ mutationFn: (p: { orderId: string; reason: string }) => api.post(`/v1/me/orders/${p.orderId}/refund`, { reason: p.reason }), onSuccess: () => { setRefund(null); void refresh(); } });
   return (
     <>
@@ -64,11 +66,12 @@ export default function Page() {
               <div className="muted text-[13px]">Mỗi lần thanh toán bạn chọn chuyển khoản QR, MoMo, VNPAY hoặc PayPal. Hội Mình không lưu thẻ hay số tài khoản của bạn.</div>
               <div className="muted text-[12px] flex items-center gap-1.5"><QrCode size={14} />Chuyển khoản QR không cần lưu, mỗi kỳ bạn sẽ nhận nhắc thanh toán trước 3 ngày</div>
             </div>
-            <HistoryTable rows={d.history} onInvoice={setInvoice} onRefund={setRefund} />
+            <HistoryTable rows={d.history} onInvoice={setInvoice} onRefund={setRefund} onReport={(r) => { reportM.reset(); setReport(r); }} />
           </>
         )}
       </QueryState>
       <InvoiceModal row={invoice} buyer={{ name: user?.name ?? '', email: user?.email ?? '' }} onClose={() => setInvoice(null)} />
+      <ScamReportModal key={report?.orderId ?? 'none'} row={report} onClose={() => setReport(null)} pending={reportM.isPending} done={reportM.isSuccess} error={reportM.isError ? errorMessage(reportM.error) : null} onSubmit={(detail) => { if (report) reportM.mutate({ orderId: report.orderId, detail }); }} />
       <RefundModal row={refund} onClose={() => setRefund(null)} pending={refundM.isPending} error={refundM.isError ? errorMessage(refundM.error) : null} onSubmit={(reason) => { if (refund) refundM.mutate({ orderId: refund.orderId, reason }); }} />
     </>
   );

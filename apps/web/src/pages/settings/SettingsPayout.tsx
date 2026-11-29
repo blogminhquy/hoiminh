@@ -5,13 +5,29 @@
 import { useQuery } from '@tanstack/react-query';
 import { Radio, T } from '@hoiminh/ui';
 import { Lock } from 'lucide-react';
-import { Navigate } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { QueryState } from '@/components/QueryState';
 import { useCan, useShell } from '@/lib/community';
 import { BUYER_METHOD_NAME, buyerSummary } from '@/lib/payment-methods';
 import { webhookPollMs } from '@/lib/payout-webhook';
 import { MethodList } from './PayoutMethods';
 import { PendingOrders, payoutSetupQuery, type PayoutSetup } from './PayoutParts';
+
+/** Cổng đã cài mà người mua chưa thấy vì gói Miễn phí chỉ nhận chuyển khoản QR: nói rõ lý do và lối lên gói. */
+function LockedByPlan({ d }: { d: PayoutSetup }) {
+  const shell = useShell();
+  const locked = d.lockedByPlan ?? [];
+  if (!locked.length) return null;
+  return (
+    <div className="flex items-start gap-2.5 rounded-xl px-3.5 py-3 text-[14px]" role="note" style={{ background: T.goldSoft, color: T.goldText }} data-testid="locked-by-plan">
+      <Lock size={16} className="flex-shrink-0 mt-0.5" aria-hidden="true" />
+      <span>
+        {locked.map((m) => BUYER_METHOD_NAME[m]).join(', ')} đã cài nhưng người mua chưa thấy: gói Miễn phí chỉ nhận chuyển khoản QR. Cổng và khóa vẫn được giữ.{' '}
+        <Link to={`/admin/goi?hoi=${shell.community.slug}`} className="font-semibold underline">Lên gói trả phí</Link> là hiện lại ngay.
+      </span>
+    </div>
+  );
+}
 
 /** Xem trước bước thanh toán: người mua thấy đúng các cách đang bật, cách mặc định được chọn sẵn. */
 function BuyerPreview({ d }: { d: PayoutSetup }) {
@@ -30,11 +46,13 @@ function BuyerPreview({ d }: { d: PayoutSetup }) {
             ))}
           </div>
           <span className="text-[14px]" style={{ color: T.ink3 }}>Nút mua đã mở. Người mua đổi sang cách khác được ngay ở bước thanh toán.</span>
+          <LockedByPlan d={d} />
         </>
       ) : (
         <>
           <span className="btn btn-ghost w-full" style={{ minHeight: 48, pointerEvents: 'none', opacity: 0.7 }}><Lock size={16} />Hội chưa mở thanh toán</span>
           <span className="text-[14px]" style={{ color: T.ink3 }}>Nút mua bị khóa cho tới khi bạn cài ít nhất một cách nhận tiền.</span>
+          <LockedByPlan d={d} />
         </>
       )}
     </div>
@@ -75,7 +93,7 @@ export default function Page() {
     <>
       <div>
         <h1 className="serif m-0 text-[28px] font-extrabold">Nhận tiền</h1>
-        <div className="muted">Tiền bán hàng của hội về thẳng tài khoản và cổng thanh toán của bạn, không đi qua Hội Mình. Hội Mình không thu phí trên doanh thu.</div>
+        <div className="muted">Tiền bán hàng của hội về thẳng tài khoản và cổng thanh toán của bạn, không đi qua Hội Mình. Phí giao dịch của Hội Mình tính theo gói của hội.</div>
       </div>
       <QueryState q={q} rows={4}>{(d) => <Setup d={d} />}</QueryState>
     </>

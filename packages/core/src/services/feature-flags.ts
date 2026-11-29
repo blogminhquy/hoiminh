@@ -17,6 +17,11 @@ export const FLAG = {
   gamification: 'gamification',
   /** Bắt thành viên đã đăng nhập trên điện thoại cài Hội Mình ra màn hình chính (từ lần vào thứ hai). Mặc định tắt. */
   installGate: 'install_gate',
+  /**
+   * Thu phí giao dịch (kế hoạch 28/11/2026). Tắt: sổ phí vẫn ghi mỗi đơn nhưng chỉ để xem ("tạm tính"), không thành nợ, không
+   * khóa bán hàng. Bật: phí của đơn mới thành nợ, có hạn trả, nợ quá trần hoặc quá hạn thì tạm dừng nhận đơn mới. Mặc định tắt.
+   */
+  feeBilling: 'transaction_fee_billing',
 } as const;
 export type FlagKey = (typeof FLAG)[keyof typeof FLAG];
 

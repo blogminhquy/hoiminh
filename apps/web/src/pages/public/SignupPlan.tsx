@@ -37,7 +37,7 @@ export default function Page() {
       <div className="flex-grow flex flex-col items-center gap-6 px-4 md:px-10" style={{ paddingTop: 40, paddingBottom: 40 }}>
         <div className="flex flex-col gap-2 text-center">
           <h1 className="serif m-0 font-extrabold text-[30px] md:text-[40px]">Bắt đầu miễn phí, nâng gói khi hội lớn</h1>
-          <div className="text-[16px]" style={{ color: T.sideText }}>Mỗi gói dùng cho một hội. Không thu phí trên doanh thu ở bất kỳ gói nào.</div>
+          <div className="text-[16px]" style={{ color: T.sideText }}>Mỗi gói dùng cho một hội. Gói Miễn phí không mất tiền gói, chỉ tính phí giao dịch trên đơn bán được. Gói càng cao, phí giao dịch càng thấp.</div>
         </div>
         {cycles.length > 0 && (
         <div className="relative flex p-1 rounded-full" style={{ background: 'rgba(255,253,249,0.1)' }} role="tablist" aria-label="Chu kỳ thanh toán">

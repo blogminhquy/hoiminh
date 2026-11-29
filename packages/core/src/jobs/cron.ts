@@ -11,6 +11,7 @@ import { reconcileEventReminders } from '../services/event-reminders';
 import { sweepAbandonedUploads } from '../services/files';
 import { expireMessageMedia } from '../services/messaging';
 import { runPlatformBillingCron } from '../services/platform-billing';
+import { runFeeCron } from '../services/platform-fees';
 import { churnExpired } from '../services/subscriptions';
 import { cleanupJobRecords } from './cleanup';
 import { runSweep } from './sweep';
@@ -67,6 +68,14 @@ export async function runCron(app: AppContext, name: CronName): Promise<Record<s
       const b = await runPlatformBillingCron(ctx);
       out.planReminded = b.reminded;
       out.plansExpired = b.expired;
+    });
+    // Phí giao dịch (khi công tắc thu phí bật): trừ hoa hồng nền tảng vào nợ, nhắc phí tháng ngày 1, báo quá hạn ngày 8.
+    // Bước riêng để lỗi ở đây không chặn bước tiền và quyền ở trên.
+    await step('fees', async (ctx) => {
+      const f = await runFeeCron(ctx);
+      out.feeCommunities = f.communities;
+      out.feeOffsetMinor = f.offsetMinor;
+      out.feeReminded = f.reminded;
     });
     // Quyền do quy tắc tự động cấp có hạn dùng (hội viên N ngày): quá hạn thì thu hồi. Bước riêng để lỗi ở đây không chặn bước tiền.
     await step('automation', async (ctx) => {

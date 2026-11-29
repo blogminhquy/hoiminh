@@ -78,7 +78,7 @@ export default function Page() {
                 <StatCard label="Người dùng" value={fmtCount(d.totals.users)} sub={`+${fmtCount(d.totals.usersNew)} trong kỳ`} subColor={T.teal} />
                 <StatCard label="Hội đang hoạt động" value={fmtCount(d.totals.communities)} sub={`+${d.totals.communitiesNew} hội mới`} subColor={T.teal} />
                 <StatCard label="GMV qua nền tảng" value={fmtShortMoney(d.totals.gmvMinor)} sub="tổng tiền thành viên đã trả" />
-                <StatCard label="Doanh thu Hội Mình" value={fmtShortMoney(d.totals.platformRevenueMinor)} sub="từ gói tháng và năm · không phí giao dịch" subColor={T.teal} />
+                <StatCard label="Doanh thu Hội Mình" value={fmtShortMoney(d.totals.platformRevenueMinor)} sub="từ tiền gói của các hội" subColor={T.teal} />
                 <StatCard label="Thanh toán lỗi" value={d.totals.failedPayments} sub={`${failPct}% giao dịch · cần xem ${d.todo.unmatched}`} subColor={T.accentText} />
               </div>
               <div className="flex gap-4 flex-col md:flex-row">

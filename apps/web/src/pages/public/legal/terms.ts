@@ -5,14 +5,17 @@
 //   - Hoàn tiền 7 ngày, xem chưa quá 20%: BUSINESS.courseRefundDays, BUSINESS.courseRefundMaxProgressPercent (packages/config).
 //   - Giữ hoa hồng 14 ngày (hội), 30 ngày (nền tảng), rút tối thiểu 500.000đ, cookie giới thiệu 30 ngày: BUSINESS.communityHoldDays,
 //     platformHoldDays, minWithdrawalMinor, affiliateCookieDays. Chủ hội chọn 7, 14 hoặc 30 ngày ở Cài đặt, Affiliate.
-//   - Nhắc gia hạn gói trước 7, 3, 1 ngày: BUSINESS.planReminderDays. Bốn gói và bốn kỳ: packages/contracts/src/plans.ts.
+//   - Nhắc gia hạn gói trước 7, 3, 1 ngày: BUSINESS.planReminderDays. Bảng gói và mức phí giao dịch: packages/contracts/src/plans.ts
+//     (PLAN_DEFAULTS, quản trị sửa ở Hệ thống, Gói nền tảng).
+//   - Phí giao dịch: trần nợ gói Miễn phí 1 triệu, thu sớm khi nợ vượt 2 triệu (còn 7 ngày), hạn ngày 7 tháng sau:
+//     BUSINESS.feeDebtCapMinor, feeEarlyThresholdMinor, feeEarlyDueDays, feeDueDayOfMonth (packages/config).
 //   - Thu hồi tin nhắn trong 24 giờ: RECALL_WINDOW_MS (packages/core/src/services/messaging.ts).
 import type { LegalDoc } from './types';
 
 export const TERMS: LegalDoc = {
   path: '/dieu-khoan',
   title: 'Điều khoản sử dụng',
-  updatedAt: '22/11/2026',
+  updatedAt: '28/11/2026',
   intro: [
     'Chào bạn. Đây là thỏa thuận giữa bạn và Hội Mình khi bạn dùng hoiminh.com. Hội Mình cố viết ngắn, nói thẳng và dễ hiểu.',
     'Khi tạo tài khoản hoặc tiếp tục dùng Hội Mình, bạn đồng ý với các điều khoản dưới đây và với [Chính sách quyền riêng tư](/quyen-rieng-tu). Nếu không đồng ý, bạn vui lòng không dùng dịch vụ.',
@@ -57,13 +60,13 @@ export const TERMS: LegalDoc = {
       id: 'tien-di-dau',
       title: 'Mua bán trong hội: tiền đi đâu',
       blocks: [
-        { type: 'note', text: 'Khi bạn mua gói thành viên, khóa học hay sản phẩm của một hội, **tiền đi thẳng tới chủ hội**. Hội Mình không nhận, không giữ hộ và không thu phí trên các giao dịch đó.' },
+        { type: 'note', text: 'Khi bạn mua gói thành viên, khóa học hay sản phẩm của một hội, **tiền đi thẳng tới chủ hội**. Hội Mình không nhận và không giữ hộ tiền của các giao dịch đó. Bạn trả đúng giá hội ghi: phí giao dịch của Hội Mình (mục Gói Hội Mình bên dưới) là khoản chủ hội trả cho Hội Mình, không cộng thêm vào tiền bạn trả.' },
         { type: 'p', text: 'Chủ hội tự cài cách nhận tiền cho hội của mình. Tùy hội, bạn có thể trả bằng:' },
         {
           type: 'list',
           items: [
             'Chuyển khoản bằng mã QR tới tài khoản ngân hàng của chủ hội.',
-            'Cổng thanh toán do chính chủ hội đăng ký và kết nối: MoMo, VNPAY, PayPal, hoặc thẻ Visa, Mastercard qua Stripe.',
+            'Cổng thanh toán do chính chủ hội đăng ký và kết nối: MoMo, VNPAY, PayPal, hoặc thẻ Visa, Mastercard qua Stripe. Hội dùng gói Miễn phí chỉ nhận chuyển khoản QR.',
           ],
         },
         { type: 'p', text: 'Hội nào chưa cài cách nhận tiền thì hội đó chưa bán được.' },
@@ -106,7 +109,7 @@ export const TERMS: LegalDoc = {
             'Chủ hội có thể ghi cam kết hoàn tiền riêng trên trang sản phẩm. Cam kết đó là lời hứa của chủ hội với bạn.',
           ],
         },
-        { type: 'p', text: 'Nếu bạn đủ điều kiện mà chủ hội không hoàn tiền, hãy báo cho Hội Mình. Hội Mình không giữ tiền của đơn nên không hoàn thay chủ hội được, nhưng sẽ xem xét và có thể khóa hội vi phạm.' },
+        { type: 'p', text: 'Nếu bạn đủ điều kiện mà chủ hội không hoàn tiền, hoặc bạn bị lừa khi mua hàng, hãy bấm **Báo lừa đảo** cạnh đơn đó ở trang [Gói và thanh toán](/tai-khoan/goi). Hội Mình không giữ tiền của đơn nên không hoàn thay chủ hội được, nhưng sẽ xem xét và có thể khóa hội vi phạm.' },
         { type: 'p', text: 'Khi một đơn được hoàn tiền, hoa hồng affiliate của đơn đó bị thu hồi.' },
       ],
     },
@@ -114,18 +117,32 @@ export const TERMS: LegalDoc = {
       id: 'goi-hoi-minh',
       title: 'Gói Hội Mình dành cho chủ hội',
       blocks: [
-        { type: 'p', text: 'Đây là khoản duy nhất chủ hội trả cho Hội Mình: phí dùng nền tảng. Hội Mình không thu phần trăm trên doanh thu của hội ở bất kỳ gói nào.' },
-        { type: 'p', text: 'Hiện có bốn gói: Miễn phí, Khởi đầu, Chuyên nghiệp và Không giới hạn. Mỗi gói dùng cho một hội. Giá, số thành viên tối đa và tính năng của từng gói xem ở trang [Bảng giá](/tao-hoi/goi).' },
+        { type: 'p', text: 'Chủ hội trả cho Hội Mình hai khoản: tiền gói (gói Miễn phí là 0đ) và phí giao dịch trên mỗi đơn bán được trong hội. Gói càng cao thì phí giao dịch càng thấp.' },
+        { type: 'p', text: 'Hiện bán ba gói: Miễn phí, Chuyên nghiệp và Không giới hạn. Mỗi gói dùng cho một hội. Giá, mức phí giao dịch, số thành viên tối đa và tính năng của từng gói xem ở trang [Bảng giá](/tao-hoi/goi). Gói Khởi đầu đã ngừng bán; hội đã mua dùng tiếp tới hết kỳ.' },
         {
           type: 'list',
           items: [
             '**Hội miễn phí.** Mỗi tài khoản có một hội dùng gói Miễn phí. Từ hội thứ hai trở đi cần gói trả phí còn hạn.',
-            '**Trả trước theo kỳ.** Bạn chọn một kỳ đang bán (1 tháng, 3 tháng, 6 tháng hoặc 1 năm) và trả một lần cho cả kỳ. Tiền gói về tài khoản của Hội Mình, qua các cách thanh toán đang mở ở trang mua gói.',
+            '**Trả trước theo kỳ.** Bạn chọn một kỳ đang bán (ví dụ 1 tháng hoặc 1 năm) và trả một lần cho cả kỳ. Tiền gói về tài khoản của Hội Mình, qua các cách thanh toán đang mở ở trang mua gói.',
             '**Không tự động trừ tiền.** Hội Mình không lưu thẻ và không tự gia hạn. Hội Mình gửi email nhắc trước ngày hết hạn 7 ngày, 3 ngày và 1 ngày.',
             '**Gia hạn.** Gia hạn trước khi hết hạn thì số ngày mới được nối tiếp vào ngày cũ, bạn không mất ngày nào.',
             '**Nâng gói.** Nâng lên gói cao hơn khi gói cũ còn hạn thì số ngày còn lại của gói cũ được cộng sang gói mới.',
             '**Xuống gói.** Gói thấp hơn chỉ mua được khi kỳ đang trả đã hết, và khi số thành viên của hội không vượt mức tối đa của gói đó.',
             '**Đổi giá.** Hội Mình có thể đổi giá và tính năng của các gói. Kỳ bạn đã trả tiền vẫn giữ nguyên tới hết hạn.',
+          ],
+        },
+        { type: 'h', text: 'Phí giao dịch' },
+        {
+          type: 'list',
+          items: [
+            '**Tính thế nào.** Mỗi đơn đã trả trong hội (gói thành viên, khóa học, sản phẩm) có một khoản phí theo mức của gói hội đang dùng lúc đơn được xác nhận, tính trên toàn bộ tiền đơn. Phí của cổng thanh toán (ngân hàng, MoMo, VNPAY, PayPal, Stripe) bạn chịu riêng với cổng đó.',
+            '**Đơn bị hoàn.** Phí giao dịch của đơn không được trả lại khi đơn được hoàn tiền, vì giao dịch đã diễn ra.',
+            '**Gói Miễn phí.** Phí cộng dồn, không có hạn trả. Bạn trả khi lên gói trả phí (gộp vào đơn mua gói) hoặc bất cứ lúc nào. Nợ phí chạm 1.000.000đ thì hội tạm dừng nhận đơn mới cho tới khi bạn trả hoặc lên gói.',
+            '**Gói trả phí.** Phí của một tháng trả tới hết ngày 7 tháng sau. Nợ vượt 2.000.000đ thì hạn trả còn 7 ngày. Gia hạn hay nâng gói thì phí đang nợ gộp vào cùng một lần trả. Quá hạn mà chưa trả thì hội tạm dừng nhận đơn mới.',
+            '**Khi tạm dừng nhận đơn.** Thành viên đang có quyền vẫn dùng bình thường; chỉ đơn mới bị chặn. Trả phí là mở lại ngay.',
+            '**Hoa hồng affiliate nền tảng.** Hoa hồng bạn nhận từ chương trình giới thiệu của Hội Mình, khi đã qua thời gian giữ, được tự trừ vào phí giao dịch đang nợ trước. Hoa hồng affiliate nền tảng chỉ tính trên tiền gói, không tính trên phí giao dịch.',
+            '**Mã giảm giá** của gói chỉ giảm tiền gói, không giảm phí giao dịch.',
+            '**Thông báo trước.** Hội Mình bắt đầu thu phí giao dịch hoặc đổi mức phí sẽ báo trước cho chủ hội. Trước khi bắt đầu thu, phí chỉ được ghi để bạn xem (tạm tính) và không thành nợ.',
           ],
         },
         { type: 'h', text: 'Ngừng dùng gói' },
@@ -157,8 +174,11 @@ export const TERMS: LegalDoc = {
             'Chỉ dùng thông tin của thành viên (tên, email, đơn hàng) để vận hành hội. Danh sách liên hệ bạn đưa từ ngoài vào Hội Mình phải là của những người đã đồng ý cho bạn liên lạc.',
             'Chịu trách nhiệm về những người bạn giao quyền quản trị, điều hành hội.',
             'Giữ bí mật các khóa API, địa chỉ nhận báo có và khóa cổng thanh toán của hội.',
+            'Trả phí giao dịch của Hội Mình đúng hạn theo mục Gói Hội Mình ở trên, kể cả với đơn bạn đã hoàn tiền.',
           ],
         },
+        { type: 'p', text: 'Bạn được mở quyền cho thành viên bằng tay (ví dụ tặng khóa học). Hội Mình có thể đặt hạn mức cho việc mở quyền bằng tay về sau, và sẽ báo trước khi làm.' },
+        { type: 'p', text: 'Hội dùng gói Miễn phí có thể hiện giới thiệu sản phẩm của các hội khác do Hội Mình chọn, ở các chỗ cố định (không ở trang bán hàng, trang thanh toán, bài học hay tin nhắn). Hội dùng gói trả phí không có phần giới thiệu này.' },
       ],
     },
     {
@@ -243,6 +263,7 @@ export const TERMS: LegalDoc = {
             'Mạo danh người khác, chủ hội khác hoặc Hội Mình.',
             'Phá hoại hệ thống: dò mật khẩu, tấn công, cào dữ liệu hàng loạt, cố vượt giới hạn gọi API, hoặc giả mạo xác nhận thanh toán.',
             'Dùng Hội Mình để nhận tiền cho hoạt động trái phép.',
+            'Dùng hội làm nơi lưu trữ tệp không liên quan tới hoạt động của hội, hoặc dùng tài nguyên vượt quá mức hợp lý của một cộng đồng.',
           ],
         },
       ],
@@ -256,6 +277,7 @@ export const TERMS: LegalDoc = {
           type: 'list',
           items: [
             'Để báo cáo một người: mở cuộc trò chuyện với người đó trong [Tin nhắn](/tin-nhan), bấm menu ba chấm, chọn Báo cáo rồi chọn lý do (spam, quấy rối, lừa đảo, nội dung không phù hợp, lý do khác). Báo cáo được gửi tới quản trị viên Hội Mình.',
+            'Bị lừa khi mua hàng trong một hội: bấm Báo lừa đảo cạnh đơn đó ở trang [Gói và thanh toán](/tai-khoan/goi). Báo cáo gửi tới quản trị Hội Mình kèm mã đơn và tên hội.',
             'Bạn cũng có thể chặn một người. Hai bên không nhắn tin được cho nhau cho tới khi bạn bỏ chặn.',
           ],
         },

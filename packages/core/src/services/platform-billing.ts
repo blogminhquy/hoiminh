@@ -2,7 +2,7 @@
 // và 1 năm với giá riêng từng kỳ (0 là không bán kỳ đó), không dùng thử.
 // Mua, gia hạn, nâng gói (tặng ngày còn lại), nhắc hạn 7/3/1 ngày, hết hạn thì hội về gói Miễn phí, không xóa dữ liệu.
 import { BUSINESS } from '@hoiminh/config';
-import { NO_PRICES, PLAN_CYCLE, PLAN_CYCLES, PLAN_DEFAULTS, PLAN_KEYS, PLAN_STORAGE, planCyclesOf, planDaysLeft, planPerMonth, planQuote, planRank, effectivePlanKey, type PlanCycle, type PlanDef, type PlanKey, type SavePlansInput } from '@hoiminh/contracts';
+import { NO_PRICES, PLAN_CYCLE, PLAN_CYCLES, PLAN_DEFAULTS, PLAN_KEYS, PLAN_STORAGE, planCyclesOf, planDaysLeft, plansOnSale, planPerMonth, planQuote, planRank, effectivePlanKey, type PlanCycle, type PlanDef, type PlanKey, type SavePlansInput } from '@hoiminh/contracts';
 import { templates } from '@hoiminh/email';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { communities, platformSubscriptions, plans, users, workspaces } from '@hoiminh/db';
@@ -14,10 +14,11 @@ import { audit } from './audit';
 import { grant } from './entitlements';
 import { planOfCommunity, planTable, storageUsedByCommunities } from './plans';
 import { platformPaymentMethods } from './platform-methods';
+import { feeStatus } from './platform-fees';
 
-/** Bảng gói công khai (trang giá, trang chọn gói): luôn đủ bốn gói theo thứ bậc. */
+/** Bảng gói công khai (trang giá, trang chọn gói): gói Miễn phí và các gói đang bán, theo thứ bậc. Gói ngừng bán không hiện. */
 export async function listPlans(ctx: Ctx): Promise<PlanDef[]> {
-  return planTable(ctx);
+  return plansOnSale(await planTable(ctx));
 }
 
 /** Trang "Gói cho hội": gói đang dùng, số thành viên và dung lượng tệp so với trần, bảng gói để chọn. */
@@ -39,9 +40,12 @@ export async function communityPlanStatus(ctx: Ctx, communityId: string) {
     /** Dung lượng tệp của hội so với trần của gói đang dùng (PLAN_STORAGE). */
     storage: { usedBytes: used.get(c.id) ?? 0, capBytes: PLAN_STORAGE[plan.key].bytes, documentMaxBytes: PLAN_STORAGE[plan.key].documentMaxBytes },
     cycle: sub?.status === 'active' ? sub.billingCycle : null,
-    plans: table,
+    /** Các gói để chọn: gói đang bán, cộng gói hội đang dùng nếu gói đó đã ngừng bán (để còn hiện tên). */
+    plans: plansOnSale(table, plan.key),
     /** Chỉ chủ workspace mua được gói; quản trị viên chỉ xem. */
     canBuy: isOwner,
+    /** Phí giao dịch đang nợ (khi đang thu phí): mua hay gia hạn gói thì gộp vào cùng một đơn, sau khi trừ hoa hồng nền tảng. */
+    fees: await feeStatus(ctx, c.id).then((f) => ({ billing: f.billing, owedMinor: f.owedMinor, commissionAvailableMinor: f.commissionAvailableMinor, feeText: f.feeText })),
     /** Cách trả tiền gói: chỉ cổng quản trị đang bật và đã cài khóa thật, cổng mặc định chọn sẵn. */
     payment: isOwner ? await platformPaymentMethods(ctx, c.workspaceId) : { methods: [], defaultMethod: null },
   };
@@ -123,7 +127,7 @@ export async function savePlans(ctx: Ctx, input: SavePlansInput): Promise<PlanDe
   const current = await planTable(ctx);
   const next = current.map((p) => {
     const patch = input.plans.find((x) => x.key === p.key);
-    return patch ? { ...p, prices: { ...NO_PRICES, ...patch.prices }, memberCap: patch.memberCap, features: [...patch.features] } : p;
+    return patch ? { ...p, prices: { ...NO_PRICES, ...patch.prices }, memberCap: patch.memberCap, features: [...patch.features], feeBps: patch.feeBps ?? p.feeBps } : p;
   });
   for (const p of next) {
     for (const c of PLAN_CYCLES) if (!Number.isInteger(p.prices[c]) || p.prices[c] < 0) throw invalid(`Giá ${PLAN_CYCLE[c].label} của gói ${p.name} phải là số nguyên từ 0 trở lên (0 là không bán kỳ đó)`);
@@ -139,9 +143,12 @@ export async function savePlans(ctx: Ctx, input: SavePlansInput): Promise<PlanDe
       if (p.prices[long] < p.prices[short]) throw invalid(`Gói ${p.name}: giá ${PLAN_CYCLE[long].label} không được thấp hơn giá ${PLAN_CYCLE[short].label}`);
     }
   }
-  // Gói cao hơn không được rẻ hơn (ở kỳ mà cả hai cùng bán) hay chứa ít người hơn gói thấp hơn, nếu không "nâng gói" mất nghĩa.
-  for (let i = 1; i < next.length; i++) {
-    const lo = next[i - 1]!, hi = next[i]!;
+  // Gói cao hơn không được rẻ hơn (ở kỳ mà cả hai cùng bán), chứa ít người hơn, hay thu phí giao dịch cao hơn gói thấp hơn,
+  // nếu không "nâng gói" mất nghĩa. Chỉ so các gói đang bán: gói ngừng bán (như Khởi đầu) không nằm trên bậc thang nâng gói.
+  const ladder = plansOnSale(next);
+  for (let i = 1; i < ladder.length; i++) {
+    const lo = ladder[i - 1]!, hi = ladder[i]!;
+    if (hi.feeBps > lo.feeBps) throw invalid(`Phí giao dịch của gói ${hi.name} không được cao hơn gói ${lo.name}`);
     for (const c of PLAN_CYCLES) {
       if (lo.key !== 'free' && hi.prices[c] > 0 && lo.prices[c] > 0 && hi.prices[c] < lo.prices[c]) throw invalid(`Gói ${hi.name} không được rẻ hơn gói ${lo.name} ở kỳ ${PLAN_CYCLE[c].label}`);
     }
@@ -149,10 +156,10 @@ export async function savePlans(ctx: Ctx, input: SavePlansInput): Promise<PlanDe
   }
   for (const p of next) {
     const def = PLAN_DEFAULTS.find((d) => d.key === p.key)!;
-    const values = { name: def.name, monthlyMinor: p.prices.monthly, yearlyMinor: p.prices.yearly, cyclePrices: { ...p.prices }, trialDays: 0, quotas: { members: p.memberCap }, features: p.features, paymentMode: 'gateway' as const, isActive: true, sortOrder: planRank(p.key), updatedAt: ctx.now() };
+    const values = { name: def.name, monthlyMinor: p.prices.monthly, yearlyMinor: p.prices.yearly, cyclePrices: { ...p.prices }, trialDays: 0, quotas: { members: p.memberCap }, features: p.features, feeBps: p.feeBps, paymentMode: 'gateway' as const, isActive: true, sortOrder: planRank(p.key), updatedAt: ctx.now() };
     await ctx.db.insert(plans).values({ key: p.key, ...values }).onConflictDoUpdate({ target: plans.key, set: values });
   }
-  await audit(ctx, { action: 'plan.save', resourceType: 'plan', resourceId: 'all', metadata: { plans: next.map((p) => ({ key: p.key, prices: p.prices, memberCap: p.memberCap, features: p.features })) } });
+  await audit(ctx, { action: 'plan.save', resourceType: 'plan', resourceId: 'all', metadata: { plans: next.map((p) => ({ key: p.key, prices: p.prices, memberCap: p.memberCap, features: p.features, feeBps: p.feeBps })) } });
   return planTable(ctx);
 }
 

@@ -3,15 +3,15 @@
 import { expect, test } from '@playwright/test';
 
 const PAGES = [
-  { path: '/dieu-khoan', title: 'Điều khoản sử dụng', jump: 'Hoàn tiền', anchor: 'hoan-tien', other: { path: '/quyen-rieng-tu', title: 'Chính sách quyền riêng tư' } },
-  { path: '/quyen-rieng-tu', title: 'Chính sách quyền riêng tư', jump: 'Xóa tài khoản', anchor: 'xoa-tai-khoan', other: { path: '/dieu-khoan', title: 'Điều khoản sử dụng' } },
+  { path: '/dieu-khoan', title: 'Điều khoản sử dụng', updated: '28/11/2026', jump: 'Hoàn tiền', anchor: 'hoan-tien', other: { path: '/quyen-rieng-tu', title: 'Chính sách quyền riêng tư' } },
+  { path: '/quyen-rieng-tu', title: 'Chính sách quyền riêng tư', updated: '22/11/2026', jump: 'Xóa tài khoản', anchor: 'xoa-tai-khoan', other: { path: '/dieu-khoan', title: 'Điều khoản sử dụng' } },
 ];
 
 for (const p of PAGES) {
   test(`khách mở ${p.path}: thấy ${p.title}, mục lục nhảy được, có link sang trang còn lại`, async ({ page }) => {
     await page.goto(p.path);
     await expect(page.getByRole('heading', { level: 1, name: p.title })).toBeVisible();
-    await expect(page.getByText('Cập nhật lần cuối: 22/11/2026')).toBeVisible();
+    await expect(page.getByText(`Cập nhật lần cuối: ${p.updated}`)).toBeVisible();
     await expect(page.getByText('Hội không tồn tại')).toHaveCount(0);
     await expect(page.getByText('Có lỗi xảy ra')).toHaveCount(0);
     await expect(page).toHaveTitle(`${p.title} · Hội Mình`);

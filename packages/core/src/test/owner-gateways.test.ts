@@ -3,7 +3,7 @@
 // chọn mặc định, tạo đơn qua cổng của chủ hội, cổng báo về đúng địa chỉ thì đơn tự chuyển sang đã trả, cổng của hội khác
 // hay cổng của Hội Mình không xác nhận hộ được, và đơn gói Hội Mình chỉ hiện cổng quản trị đã cài.
 import { hmacHex } from '@hoiminh/config';
-import { communityPaymentGateways, orders, payments, providerAccounts } from '@hoiminh/db';
+import { communities, communityPaymentGateways, orders, payments, providerAccounts } from '@hoiminh/db';
 import { MomoAdapter } from '@hoiminh/payments';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -31,10 +31,15 @@ beforeAll(async () => {
   vy = { ...app.system(), actor: { type: 'user', userId: await app.ids('user:thaovy'), isSuperAdmin: false, email: 'vy.english@gmail.com' } };
   VY = await app.ids('community:vy');
   KD = await app.ids('community:kd');
+  // MoMo, VNPAY, PayPal, Stripe chỉ có từ gói trả phí (28/11/2026): hội của Vy dùng gói Chuyên nghiệp trong các ca dưới đây.
+  await onPlan('pro');
 }, 180_000);
 afterAll(async () => {
   await app.close();
 });
+
+/** Đặt gói cho hội của Vy: gói trả phí thì còn hạn một năm, Miễn phí thì không có ngày hết hạn. */
+const onPlan = (planKey: 'free' | 'pro') => app.ctx.db.update(communities).set({ planKey, planEndsAt: planKey === 'free' ? null : new Date(Date.now() + 365 * 86_400_000) }).where(eq(communities.id, VY));
 
 const premium = (ctx: Ctx, provider?: 'sepay' | 'momo' | 'stripe' | 'vnpay' | 'paypal') => checkout.createCheckout(ctx, { target: { type: 'tier', communityId: VY, tierKey: 'premium', cycle: 'monthly' }, ...(provider ? { provider } : {}) });
 const orderOf = (id: string) => app.ctx.db.query.orders.findFirst({ where: eq(orders.id, id) });
@@ -235,5 +240,27 @@ describe('đơn gói Hội Mình chỉ hiện cổng quản trị đã cài', ()
     // Cổng mặc định bị tắt thì chọn sẵn cổng đầu tiên còn bật.
     await admin.updateProvider(adm, 'vnpay', { enabled: false });
     expect((await platformMethods.platformPaymentMethods(app.system(), null)).defaultMethod).toBe('sepay');
+  });
+});
+
+describe('gói Miễn phí chỉ nhận chuyển khoản QR', () => {
+  it('cổng thẻ và ví đã cài thì giữ nguyên nhưng người mua không thấy; chủ hội thấy lý do; lên gói trả phí là hiện lại', async () => {
+    await ownerGateways.saveGateway(vy, VY, 'momo', { mode: 'sandbox', enabled: true, credentials: MOMO });
+    await onPlan('free');
+    try {
+      const m = await ownerGateways.ownerPaymentMethods(app.system(), VY);
+      expect(m.methods.every((x) => x === 'sepay')).toBe(true);
+      expect(m.lockedByPlan).toContain('momo');
+      expect((await ownerPayout.payoutSetup(vy, VY)).lockedByPlan).toContain('momo');
+      expect((await shell.communityShell(vy, 'ngoai-ngu-vy')).community.paymentMethods).not.toContain('momo');
+      await expect(premium(await app.as('member1'), 'momo')).rejects.toThrow(/chưa nhận thanh toán qua MoMo/);
+      // Cổng và khóa vẫn còn trên database.
+      expect(await app.ctx.db.query.communityPaymentGateways.findFirst({ where: and(eq(communityPaymentGateways.communityId, VY), eq(communityPaymentGateways.provider, 'momo')) })).toBeDefined();
+    } finally {
+      await onPlan('pro');
+    }
+    const back = await ownerGateways.ownerPaymentMethods(app.system(), VY);
+    expect(back.methods).toContain('momo');
+    expect(back.lockedByPlan).toEqual([]);
   });
 });
