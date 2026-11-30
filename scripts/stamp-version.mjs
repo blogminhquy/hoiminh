@@ -9,7 +9,7 @@
 // Nhánh phải chứa main mới nhất thì mới đóng số được: số phiên bản tính từ main, không tính từ nhánh.
 import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { parseFragment, stamp } from './lib/parallel-core.mjs';
+import { parseFragment, sessionIdsFromTrailers, stamp } from './lib/parallel-core.mjs';
 import { CHANGES_DIR, FILES, git, packageVersion, read, readAt, readFragments, root, tryGit } from './lib/repo.mjs';
 
 const args = process.argv.slice(2);
@@ -49,6 +49,14 @@ try {
 
   console.info(`Bản ${mainVersion} lên ${out.version}, gom ${fragments.length} phiếu: ${fragments.map((f) => f.name).join(', ')}\n`);
   console.info(out.entry.trimEnd());
+
+  // Phiên đã làm nhánh này đổi tên thành số thật (CLAUDE.md, luật 9 của "Làm song song nhiều phiên").
+  const trailers = tryGit('log', 'origin/main..HEAD', '--format=%(trailers:key=Claude-Session,valueonly)') ?? '';
+  const sessions = sessionIdsFromTrailers(trailers, process.env.CLAUDE_CODE_REMOTE_SESSION_ID);
+  if (sessions.length > 0) {
+    console.info(`\nĐặt lại tên phiên đã làm nhánh này: đọc tên hiện tại (get_session), rồi \`pnpm session:title --version ${out.version} "<tên hiện tại>"\` và set_session_title:`);
+    for (const id of sessions) console.info(`  ${id}`);
+  }
   if (flag('--dry-run')) {
     console.info('\n(--dry-run: chưa ghi gì.)');
     process.exit(0);
@@ -65,7 +73,7 @@ try {
   } else {
     git('add', '--', ...Object.values(FILES), CHANGES_DIR);
     git('commit', '--quiet', '-m', `Đóng số phiên bản ${out.version}`);
-    console.info(`\nĐã commit "Đóng số phiên bản ${out.version}". Việc tiếp theo: push, thêm "(${out.version})" vào cuối tên PR, chờ CI xanh rồi merge.`);
+    console.info(`\nĐã commit "Đóng số phiên bản ${out.version}". Việc tiếp theo: push, thêm "(${out.version})" vào cuối tên PR, đặt lại tên phiên (in ở trên), chờ CI xanh rồi merge.`);
   }
 } catch (error) {
   stop(error.message);

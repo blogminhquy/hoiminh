@@ -26,6 +26,7 @@
     "test:scripts": "node --test \"scripts/*.test.mjs\"",
     "check:parallel": "node scripts/check-parallel.mjs",
     "version:stamp": "node scripts/stamp-version.mjs",
+    "session:title": "node scripts/session-title.mjs",
     "check": "pnpm check:parallel && pnpm typecheck && pnpm lint && pnpm test && pnpm test:scripts"
   },
   "devDependencies": {

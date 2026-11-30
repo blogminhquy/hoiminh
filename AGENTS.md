@@ -18,6 +18,11 @@ Nhiều phiên cùng làm một lúc, mỗi phiên một nhánh và một PR. C�
 6. **Trước khi code, xem các PR đang mở đụng tệp nào.** Việc sắp làm mà sửa cùng tệp hoặc cùng khối nghiệp vụ với một PR đang mở thì báo chủ dự án trước khi code, nêu rõ PR nào và tệp nào, để chủ dự án chọn: chờ PR kia merge trước, hay vẫn làm song song và nhánh merge sau tự kéo `main` về gỡ.
 7. **Xung đột ở mã thì gỡ bằng cách hiểu cả hai bên.** Kéo `origin/main` vào nhánh (không rebase, không force), đọc thay đổi của bên kia, giữ đủ ý của cả hai, rồi chạy lại `pnpm check`. Không chắc ý của bên kia thì dừng và báo chủ dự án, không chọn bừa một bên.
 8. **PR nhỏ, merge sớm.** Nhánh sống càng lâu càng lệch `main` và càng dễ đụng nhánh khác. Việc lớn thì chia thành nhiều PR chạy được độc lập.
+9. **Tên phiên mang số phiên bản** (bổ sung ngày 2026-11-30). Chủ dự án làm nhiều bản cùng lúc và tìm lại phiên chat theo số, nên phiên nào làm ra bản mới (có phiếu trong `changes/`) thì tên phiên mở đầu bằng số đó: `v1.64.0 · Tóm tắt việc` (tóm tắt tiếng Việt, ngắn, dưới 50 ký tự).
+   - **Phiên làm việc, ngay lượt đầu**, khi đã biết việc là sửa lỗi hay thêm tính năng: chạy `pnpm session:title --bump <patch|minor> "<tóm tắt>"`, rồi đặt tên phiên đúng chuỗi in ra bằng `set_session_title` (lệnh in luôn `session_id` của phiên). Số lúc này là số dự kiến, có dấu `?` (`v1.64.0? · ...`), vì phiên khác có thể merge trước. Viết phiếu xong mà mức tăng khác lúc đầu thì chạy lại `pnpm session:title "<tóm tắt>"` (lệnh tự đọc mức tăng từ phiếu) và đặt lại tên.
+   - **Phiên merge, lúc đóng số**: `pnpm version:stamp` in ra các phiên đã làm nhánh (đọc từ dòng `Claude-Session` trong commit). Với từng phiên: đọc tên hiện tại bằng `get_session`, chạy `pnpm session:title --version X.Y.Z "<tên hiện tại>"`, rồi `set_session_title` với chuỗi in ra. Số dự kiến được thay bằng số thật, phần tóm tắt giữ nguyên.
+   - Phiên chạy trên máy (không có `set_session_title`): báo chủ dự án tên gợi ý để đổi bằng `/rename`.
+   - Việc không có phiếu (chỉ sửa tài liệu, CI, công cụ): không lên bản mới, tên phiên chỉ có tóm tắt, không gắn số.
 
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence

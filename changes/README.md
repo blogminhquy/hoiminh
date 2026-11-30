@@ -30,6 +30,7 @@ Một hai câu tóm tắt: làm gì, theo yêu cầu của ai, có migration kh�
 **Tiêu đề quyết định** ({version}, chủ dự án yêu cầu ngày 21/11/2026). Lý do và cách đã chọn.
 ```
 
+- Tên phiên chat mở đầu bằng số phiên bản dự kiến, `pnpm session:title "<tóm tắt>"` tính sẵn từ mức tăng trong phiếu (luật 9 trong `CLAUDE.md`).
 - `bump` là mức tăng: `patch` (sửa lỗi, chỉnh nhỏ: 1.36.2 lên 1.36.3), `minor` (thêm tính năng: lên 1.37.0), `major` (đổi lớn, phá tương thích: lên 2.0.0).
 - Phần thân viết đúng như một mục trong `CHANGELOG.md`, nhưng **không** có dòng `## <số> - <ngày>`. Chỉ dùng tiêu đề cấp 3 (`### Thêm`, `### Sửa`, `### Thay đổi`).
 - Phần `## Quyết định` không bắt buộc. Có thì mỗi quyết định mở bằng một tiêu đề in đậm ở đầu dòng. Không tự đánh số.

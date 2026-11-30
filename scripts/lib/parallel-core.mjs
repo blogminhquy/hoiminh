@@ -250,3 +250,37 @@ export function pullRequestErrors(input) {
   if (journal) errors.push(...journalErrors(journal));
   return errors;
 }
+
+// Tên phiên chat mang số phiên bản: "v1.64.0 · Tóm tắt việc". Chủ dự án tìm lại phiên theo số này.
+// Số dự kiến (chưa đóng) có thêm dấu "?": "v1.64.0? · Tóm tắt việc", vì phiên khác có thể merge trước và lấy mất số.
+export const TITLE_SEPARATOR = ' · ';
+const TITLE_PREFIX = /^v\d+\.\d+\.\d+\??\s*·\s*/;
+
+/**
+ * Số phiên bản cho tên phiên của một nhánh.
+ * Đã đóng số (bản trên nhánh là bước kế tiếp của main) thì là số thật. Chưa đóng thì dự kiến từ phiếu,
+ * không có phiếu thì từ mức tăng đoán trước (`bump`). Không có gì để tính thì trả null: việc này không lên bản mới.
+ */
+export function sessionVersion({ mainVersion, headVersion, bumps = [], bump = null }) {
+  if (headVersion && headVersion !== mainVersion && bumpBetween(mainVersion, headVersion)) return { version: headVersion, final: true };
+  const level = bumps.length > 0 ? highestBump(bumps) : bump;
+  if (!level) return null;
+  return { version: nextVersion(mainVersion, level), final: false };
+}
+
+/** Ghép tên phiên. `summary` có thể là tên cũ: số cũ ở đầu (kể cả số dự kiến có "?") được bỏ đi trước khi gắn số mới. */
+export function sessionTitle(version, summary) {
+  const rest = String(summary ?? '').trim().replace(TITLE_PREFIX, '').trim();
+  const prefix = version ? `v${version.version}${version.final ? '' : '?'}` : '';
+  return [prefix, rest].filter(Boolean).join(TITLE_SEPARATOR);
+}
+
+/**
+ * Các phiên đã làm một nhánh, đọc từ dòng "Claude-Session: https://claude.ai/code/session_..." trong commit.
+ * Bỏ phiên đang chạy lệnh (phiên merge): `currentRemoteId` là biến CLAUDE_CODE_REMOTE_SESSION_ID, dạng "cse_<mã>".
+ */
+export function sessionIdsFromTrailers(text, currentRemoteId = '') {
+  const current = String(currentRemoteId).replace(/^cse_/, '');
+  const ids = [...String(text).matchAll(/session_([A-Za-z0-9]+)/g)].map((m) => m[1]);
+  return [...new Set(ids)].filter((id) => id !== current).map((id) => `session_${id}`);
+}
