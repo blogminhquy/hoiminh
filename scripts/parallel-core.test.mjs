@@ -1,7 +1,7 @@
 // Test luật làm song song. Chạy: pnpm test:scripts
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { bumpBetween, decisionNumberingError, journalErrors, nextVersion, parseFragment, pullRequestErrors, stamp } from './lib/parallel-core.mjs';
+import { bumpBetween, decisionNumberingError, journalErrors, nextVersion, parseFragment, pullRequestErrors, sessionIdsFromTrailers, sessionTitle, sessionVersion, stamp } from './lib/parallel-core.mjs';
 
 const CHANGELOG = '# CHANGELOG\n\n## 1.36.2 - 2026-11-21\n\nBản cũ.\n## 1.36.1 - 2026-11-21\n\n- Cũ hơn.\n';
 const DECISIONS = '# DECISIONS\n\n## Nhóm\n\n1. **Một** (1.0.0). A.\n\n2. **Hai** (1.36.2). B.\n';
@@ -187,5 +187,33 @@ describe('journal migration', () => {
   });
   it('sửa migration đã vào main thì báo', () => {
     assert.match(journalErrors({ ...ok, changedBaseSql: ['0001_a'] }).join('\n'), /viết migration mới/);
+  });
+});
+
+describe('tên phiên mang số phiên bản', () => {
+  it('chưa đóng số: số dự kiến từ phiếu, phiếu lớn nhất thắng, có dấu "?"', () => {
+    const version = sessionVersion({ mainVersion: '1.63.0', headVersion: '1.63.0', bumps: ['patch', 'minor'] });
+    assert.deepEqual(version, { version: '1.64.0', final: false });
+    assert.equal(sessionTitle(version, 'Báo cáo affiliate'), 'v1.64.0? · Báo cáo affiliate');
+  });
+  it('chưa có phiếu thì dùng mức tăng đoán trước, không có gì thì không có số', () => {
+    assert.deepEqual(sessionVersion({ mainVersion: '1.63.0', headVersion: '1.63.0', bump: 'patch' }), { version: '1.63.1', final: false });
+    assert.equal(sessionVersion({ mainVersion: '1.63.0', headVersion: '1.63.0' }), null);
+    assert.equal(sessionTitle(null, 'Sửa tài liệu'), 'Sửa tài liệu');
+  });
+  it('đã đóng số thì lấy số thật, không có "?"', () => {
+    const version = sessionVersion({ mainVersion: '1.63.0', headVersion: '1.64.0', bumps: [] });
+    assert.deepEqual(version, { version: '1.64.0', final: true });
+  });
+  it('đổi số trong tên cũ, giữ phần tóm tắt', () => {
+    const final = { version: '1.65.0', final: true };
+    assert.equal(sessionTitle(final, 'v1.64.0? · Báo cáo affiliate'), 'v1.65.0 · Báo cáo affiliate');
+    assert.equal(sessionTitle(final, 'v1.64.0 · Báo cáo affiliate'), 'v1.65.0 · Báo cáo affiliate');
+    assert.equal(sessionTitle(final, 'Báo cáo affiliate'), 'v1.65.0 · Báo cáo affiliate');
+  });
+  it('đọc phiên từ dòng Claude-Session, bỏ trùng và bỏ phiên đang chạy', () => {
+    const text = 'https://claude.ai/code/session_01AAA\n\nhttps://claude.ai/code/session_01AAA\nhttps://claude.ai/code/session_01BBB\n';
+    assert.deepEqual(sessionIdsFromTrailers(text, 'cse_01BBB'), ['session_01AAA']);
+    assert.deepEqual(sessionIdsFromTrailers('', ''), []);
   });
 });
