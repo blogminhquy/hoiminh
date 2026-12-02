@@ -72,8 +72,8 @@ export function AdminShell() {
         </div>
       </aside>
       <div className="flex-grow flex flex-col min-w-0">
-        <header className="flex items-center gap-4 px-4 md:px-8" style={{ height: 64, borderBottom: `1px solid ${T.line}`, background: T.surface }}>
-          <span className="only-mobile"><Logo size={22} /></span>
+        <header className="flex items-center gap-2 md:gap-4 px-4 md:px-8" style={{ height: 64, borderBottom: `1px solid ${T.line}`, background: T.surface }}>
+          <span className="only-mobile"><Logo size={22} markOnlyOnMobile /></span>
           <span className="hidden md:flex" style={{ flex: '1 1 420px', minWidth: 0, maxWidth: 420 }}><CommandButton onOpen={() => setCommand(true)} /></span>
           <span className="flex-grow" />
           <span className="md:hidden"><CommandButton compact onOpen={() => setCommand(true)} /></span>

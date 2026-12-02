@@ -10,7 +10,7 @@ test('đăng ký, xác minh, tham gia hội miễn phí và thấy Bảng tin', 
   await page.getByRole('button', { name: /Tham gia miễn phí/ }).first().click();
   await expect(page).toHaveURL(/dang-ky/);
 
-  await page.getByPlaceholder('Nguyễn Minh Quý').fill('Thành viên E2E');
+  await page.getByPlaceholder('Nguyễn Văn An').fill('Thành viên E2E');
   await page.getByPlaceholder('ban@email.com').fill(email);
   await page.locator('input[type="password"]').fill('matkhau-e2e-123');
   await page.getByText(/Tôi đồng ý với/).click();
@@ -42,7 +42,7 @@ test('bấm "Tham gia hội" trên thanh đầu trang của một hội, đăng 
   await expect(page).toHaveURL(/\/dang-ky\?hoi=cong-su-mmo/);
   await expect(page.getByText(/Bạn đang đăng ký để tham gia/)).toBeVisible();
 
-  await page.getByPlaceholder('Nguyễn Minh Quý').fill('Người Mới E2E');
+  await page.getByPlaceholder('Nguyễn Văn An').fill('Người Mới E2E');
   await page.getByPlaceholder('ban@email.com').fill(uniqueEmail('header'));
   await page.locator('input[type="password"]').fill('matkhau-e2e-123');
   await page.getByText(/Tôi đồng ý với/).click();
