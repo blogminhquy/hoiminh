@@ -8,7 +8,7 @@ test('mua lẻ không vào hội, học ở Khu học tập', async ({ page, req
 
   // Tài khoản mới, cố tình không tham gia hội nào.
   await page.goto('/dang-ky');
-  await page.getByPlaceholder('Nguyễn Minh Quý').fill('Người Mua Lẻ');
+  await page.getByPlaceholder('Nguyễn Văn An').fill('Người Mua Lẻ');
   await page.getByPlaceholder('ban@email.com').fill(email);
   await page.locator('input[type="password"]').fill('matkhau-e2e-123');
   await page.getByText(/Tôi đồng ý với/).click();

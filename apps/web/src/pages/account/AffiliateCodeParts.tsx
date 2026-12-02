@@ -29,7 +29,7 @@ export function ReferralCodeModal({ open, currentCode, onClose, onSaved }: { ope
         <label className="flex flex-col gap-1.5">
           <span className="font-semibold text-[15px]">Mã mới</span>
           <span className="input" style={{ height: 50 }}>
-            <input value={code} onChange={(e) => { setCode(cleanCodeInput(e.target.value)); save.reset(); }} placeholder="ví dụ: minhquy" aria-label="Mã giới thiệu mới" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={40} className="text-[16px] font-semibold" />
+            <input value={code} onChange={(e) => { setCode(cleanCodeInput(e.target.value)); save.reset(); }} placeholder="ví dụ: tenban" aria-label="Mã giới thiệu mới" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={40} className="text-[16px] font-semibold" />
           </span>
           <span className="text-[14px]" style={{ color: code && !valid ? T.accentText : T.ink3 }}>3 đến 20 ký tự, chỉ dùng chữ không dấu và số. Không trùng với mã của người khác.</span>
         </label>

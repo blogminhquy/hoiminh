@@ -27,24 +27,49 @@ export function StepBar({ current, steps = STEPS }: { current: number; steps?: r
   );
 }
 
+/**
+ * Hội của chính người đang tạo giữ đường dẫn: `waiting_plan` là hội đã tạo nhưng chưa thanh toán gói, `closed` là hội đã
+ * đóng, `old_slug` là đường dẫn cũ (`slug` khi đó là đường dẫn mới của hội).
+ */
+export interface OwnSlugHolder { name: string; slug: string; state: 'active' | 'waiting_plan' | 'closed' | 'old_slug' }
+export interface SlugCheck { available: boolean; reason?: string; own?: OwnSlugHolder }
+
 export function useSlugCheck(slug: string) {
   return useQuery({
     queryKey: ['slug-available', slug],
-    queryFn: () => api.post<{ available: boolean; reason?: string }>('/v1/communities/slug-available', { slug }),
+    queryFn: () => api.post<SlugCheck>('/v1/communities/slug-available', { slug }),
     enabled: slug.length >= 3,
     staleTime: 10_000,
   });
 }
 
+/** Lối đi tiếp khi hội của chính mình giữ đường dẫn (chữ viết thường vì đứng giữa câu): hội chờ gói thì sang trang thanh toán gói, hội đang chạy thì vào hội. */
+function ownLink(own: OwnSlugHolder): { to: string; label: string } | null {
+  if (own.state === 'waiting_plan') return { to: `/admin/goi?hoi=${own.slug}`, label: 'xem hội này và thanh toán gói' };
+  if (own.state === 'closed') return null;
+  return { to: `/${own.slug}/hom-nay`, label: 'mở hội này' };
+}
+
 export function SlugInput({ value, onChange, check }: { value: string; onChange: (v: string) => void; check: ReturnType<typeof useSlugCheck> }) {
   const ok = check.data?.available === true;
   const bad = check.data?.available === false;
+  const own = bad ? check.data?.own : undefined;
+  const link = own ? ownLink(own) : null;
   return (
-    <div className="input" style={{ color: T.ink }}>
-      <span className="muted">{SITE_HOST}/</span>
-      <input value={value} onChange={(e) => onChange(toSlug(e.target.value))} placeholder="ten-hoi" className="flex-grow" />
-      {ok && <span style={{ color: T.teal }}><Check size={16} /></span>}
-      {bad && <span className="text-[12px] font-semibold" style={{ color: T.accentText }}>{check.data?.reason ?? 'Đã có người dùng'}</span>}
+    <div className="flex flex-col gap-2">
+      <div className="input" style={{ color: T.ink }}>
+        <span className="muted">{SITE_HOST}/</span>
+        <input value={value} onChange={(e) => onChange(toSlug(e.target.value))} placeholder="ten-hoi" className="flex-grow min-w-0" aria-describedby={own ? 'slug-own' : undefined} />
+        {ok && <span style={{ color: T.teal }}><Check size={16} /></span>}
+        {bad && <span className="text-[12px] font-semibold text-right" style={{ color: T.accentText }}>{own ? 'Hội của bạn đang giữ' : (check.data?.reason ?? 'Đã có người dùng')}</span>}
+      </div>
+      {/* Đường dẫn thuộc hội của chính mình: nói rõ hội nào, đang ở trạng thái gì, và chỉ lối đi tiếp. */}
+      {own && (
+        <div id="slug-own" role="status" className="flex flex-col gap-1.5 rounded-[12px] px-4 py-3 text-[14px]" style={{ background: T.goldSoft, color: T.goldText }}>
+          <span>{check.data?.reason}</span>
+          <span>Bạn chọn một đường dẫn khác cho hội mới{link ? ', hoặc ' : '.'}{link && <Link to={link.to} className="font-semibold underline underline-offset-2" style={{ color: 'inherit' }}>{link.label}</Link>}{link ? '.' : ''}</span>
+        </div>
+      )}
     </div>
   );
 }

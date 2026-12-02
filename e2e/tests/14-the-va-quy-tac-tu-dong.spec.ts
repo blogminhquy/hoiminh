@@ -33,7 +33,7 @@ test.describe.serial('thẻ và quy tắc tự động', () => {
     await expect(page).toHaveURL(/\/minhquy\/cai-dat\/quy-tac$/);
     await page.getByRole('button', { name: 'Quy tắc mới' }).click();
     const modal = page.getByRole('dialog');
-    await modal.getByPlaceholder('Ví dụ: Mua khóa Facebook Ads').fill('Mua khóa Facebook Ads');
+    await modal.getByPlaceholder('Ví dụ: Chào người vừa mua khóa học').fill('Mua khóa Facebook Ads');
     await modal.getByLabel('Thẻ kích hoạt').fill('Paid FBAds');
     await expect(modal.getByText('Sẽ lưu thành')).toContainText('paid_fbads');
     await modal.getByRole('button', { name: 'Mở khóa học' }).click();

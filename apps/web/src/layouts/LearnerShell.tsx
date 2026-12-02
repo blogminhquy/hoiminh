@@ -6,6 +6,7 @@ import { createContext, useContext } from 'react';
 import { Link, NavLink, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { MessagesButton } from '@/components/MessagesButton';
 import { NotificationBell } from '@/components/NotificationBell';
+import { ThemeToggle } from '@/components/ThemeToggle';
 import { LoadingBlock } from '@/components/QueryState';
 import { useAuth } from '@/lib/auth';
 import { AppShell } from './AppShell';
@@ -43,14 +44,15 @@ export function LearnerShell() {
   return (
     <LearnerModeContext.Provider value>
       <div className="flex flex-col min-h-screen" style={{ background: T.bg }}>
-        <header className="flex items-center gap-3 px-4 md:px-8 flex-shrink-0" style={{ height: 64, borderBottom: `1px solid ${T.line}`, background: T.surface }}>
+        <header className="flex items-center gap-2 md:gap-3 px-4 md:px-8 flex-shrink-0" style={{ height: 64, borderBottom: `1px solid ${T.line}`, background: T.surface }}>
           <Link to="/hoc" aria-label="Hội Mình"><Logo size={26} markOnlyOnMobile /></Link>
-          <nav className="flex items-center gap-1 ml-3 md:ml-6" aria-label="Khu học tập">
+          <nav className="flex items-center gap-1 ml-1 md:ml-6" aria-label="Khu học tập">
             <Tab to="/hoc" icon={<GraduationCap size={18} />} label="Khu học tập" />
             <Tab to="/tai-khoan/goi" icon={<Receipt size={18} />} label="Đơn hàng" />
           </nav>
           <span className="flex-grow" />
           <div className="flex items-center gap-2">
+            <ThemeToggle />
             <MessagesButton />
             <NotificationBell />
             <Link to="/tai-khoan/ho-so" aria-label="Tài khoản"><Avatar name={user?.name} src={user?.avatarUrl} color={T.side} size={40} /></Link>

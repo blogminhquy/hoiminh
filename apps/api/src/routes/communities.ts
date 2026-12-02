@@ -24,14 +24,10 @@ communityRoutes.post('/by-slug/:slug/join', requireAuth, async (c) => {
   // Mã trên link đứng trước, rồi tới các mã đã nhớ trong cookie (30 ngày): mã của hội này trong đó sẽ được tính.
   return c.json(await members.joinCommunity(c.get('ctx'), c.req.param('slug'), { ...input, ref: joinRefs(input.ref, readCookie(c, 'hm_ref')) }));
 });
+// Đường dẫn còn trống không. Đang thuộc hội của chính người hỏi thì kèm `own` (hội nào, trạng thái gì) để màn tạo hội chỉ đường.
 communityRoutes.post('/slug-available', async (c) => {
   const { slug } = await parse(z.object({ slug: z.string() }), await body(c));
-  try {
-    await communities.assertSlugAvailable(c.get('ctx'), slug);
-    return c.json({ available: true });
-  } catch (err) {
-    return c.json({ available: false, reason: (err as Error).message });
-  }
+  return c.json(await communities.slugAvailability(c.get('ctx'), slug));
 });
 
 // Cài đặt (chủ hội)

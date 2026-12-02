@@ -31,6 +31,51 @@ export async function assertSlugAvailable(ctx: Ctx, slug: string, exceptId?: str
   if (alias && alias.communityId !== exceptId) throw conflict('Đường dẫn đã có hội khác dùng');
 }
 
+/**
+ * Hội của chính người hỏi đang giữ một đường dẫn. `waiting_plan`: hội thứ hai trở đi tạo xong nhưng chưa thanh toán gói
+ * (chưa hiện ở Khám phá); `closed`: đã lưu trữ, bị khóa hoặc đã xóa; `old_slug`: đường dẫn cũ của hội đã đổi đường dẫn,
+ * `slug` khi đó là đường dẫn mới.
+ */
+export interface OwnSlugHolder { name: string; slug: string; state: 'active' | 'waiting_plan' | 'closed' | 'old_slug' }
+
+export type SlugAvailability = { available: true } | { available: false; reason: string; own?: OwnSlugHolder };
+
+/** Hội mình làm chủ đang giữ đường dẫn này (đường dẫn hiện tại hoặc đường dẫn cũ), nếu có. */
+async function ownSlugHolder(ctx: Ctx, userId: string, slug: string): Promise<OwnSlugHolder | null> {
+  const myWorkspaces = ctx.db.select({ id: workspaces.id }).from(workspaces).where(eq(workspaces.ownerUserId, userId));
+  const direct = await ctx.db.query.communities.findFirst({ where: and(eq(communities.slug, slug), inArray(communities.workspaceId, myWorkspaces)), columns: { name: true, slug: true, status: true, lockedReason: true, deletedAt: true } });
+  if (direct) {
+    const state = direct.deletedAt || direct.status === 'archived' || direct.status === 'locked' ? 'closed' : direct.status === 'draft' && direct.lockedReason === 'plan_required' ? 'waiting_plan' : 'active';
+    return { name: direct.name, slug: direct.slug, state };
+  }
+  const alias = await ctx.db.query.communitySlugAliases.findFirst({ where: eq(communitySlugAliases.slug, slug) });
+  const moved = alias ? await ctx.db.query.communities.findFirst({ where: and(eq(communities.id, alias.communityId), inArray(communities.workspaceId, myWorkspaces), isNull(communities.deletedAt)), columns: { name: true, slug: true } }) : null;
+  return moved ? { name: moved.name, slug: moved.slug, state: 'old_slug' } : null;
+}
+
+const OWN_REASON: Record<OwnSlugHolder['state'], (name: string) => string> = {
+  active: (name) => `Hội "${name}" của bạn đang dùng đường dẫn này.`,
+  waiting_plan: (name) => `Hội "${name}" của bạn đang giữ đường dẫn này. Hội đó đã tạo nhưng chưa thanh toán gói nên chưa mở và chưa hiện ở Khám phá.`,
+  closed: (name) => `Hội "${name}" của bạn (đã đóng) vẫn giữ đường dẫn này.`,
+  old_slug: (name) => `Đây là đường dẫn cũ của hội "${name}" của bạn, link cũ vẫn dẫn về hội đó.`,
+};
+
+/**
+ * Ô kiểm tra đường dẫn lúc tạo hội. Luật vẫn là assertSlugAvailable; chỉ khác ở câu báo: đường dẫn đang thuộc hội của
+ * chính người hỏi thì nói rõ là hội nào và đang ở trạng thái gì, thay vì "hội khác dùng" (chủ dự án báo ngày 02/12/2026:
+ * hội tạo hôm trước còn chờ thanh toán gói giữ đường dẫn, ô kiểm tra lại báo là hội khác).
+ */
+export async function slugAvailability(ctx: Ctx, slug: string): Promise<SlugAvailability> {
+  try {
+    await assertSlugAvailable(ctx, slug);
+    return { available: true };
+  } catch (err) {
+    const userId = ctx.actor.type === 'user' ? ctx.actor.userId : null;
+    const own = userId && !RESERVED_SLUGS.has(slug) ? await ownSlugHolder(ctx, userId, slug) : null;
+    return own ? { available: false, reason: OWN_REASON[own.state](own.name), own } : { available: false, reason: (err as Error).message };
+  }
+}
+
 /** Tạo hội mới với tier, chuyên mục, plugin mặc định và chương trình affiliate (tắt). */
 export async function createCommunity(ctx: Ctx, input: CreateCommunityInput) {
   const userId = requireUser(ctx);

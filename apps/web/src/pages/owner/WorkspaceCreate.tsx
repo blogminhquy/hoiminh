@@ -153,7 +153,7 @@ export default function Page() {
       <StepBar current={step} steps={steps} />
       <div className="card w-full flex flex-col gap-5 p-6 md:p-8" style={{ maxWidth: 720 }}>
         {step === 0 && (
-          <Field label="Tên hội" hint="Ngắn gọn, dễ nhớ. Ví dụ: AI Agent cho chủ shop">
+          <Field label="Tên hội" hint="Ngắn gọn, dễ nhớ, nói được hội của bạn dành cho ai hoặc về chủ đề gì">
             <Input autoFocus value={d.name} onChange={(e) => patch({ name: e.target.value, slug: d.slugTouched ? d.slug : toSlug(e.target.value) })} placeholder="Tên hội của bạn" />
           </Field>
         )}
@@ -164,7 +164,7 @@ export default function Page() {
         )}
         {step === 2 && (
           <Field label="Hội này dành cho ai, giúp họ đạt gì?" hint="Hiện trên trang Khám phá và trang giới thiệu hội">
-            <Textarea autoFocus value={d.shortDescription} maxLength={160} onChange={(e) => patch({ shortDescription: e.target.value })} style={{ minHeight: 88 }} placeholder="Chủ shop nhỏ muốn dựng trợ lý AI trả lời khách, chốt đơn và chăm sóc sau bán mà không cần thuê thêm người." />
+            <Textarea autoFocus value={d.shortDescription} maxLength={160} onChange={(e) => patch({ shortDescription: e.target.value })} style={{ minHeight: 88 }} placeholder="Ví dụ: Nơi những người cùng quan tâm một chủ đề học hỏi, hỏi đáp và cùng nhau tiến bộ mỗi tuần." />
           </Field>
         )}
         {step === 3 && (
