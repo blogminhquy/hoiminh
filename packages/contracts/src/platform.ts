@@ -163,6 +163,8 @@ export const adminCommunityActionSchema = z.object({
   action: z.enum(['lock', 'unlock', 'archive']),
   reason: z.string().max(300).default(''),
 });
+/** Quản trị hệ thống ghim hội lên đầu trang Khám phá (`pinned: true`) hoặc bỏ ghim. */
+export const adminCommunityPinSchema = z.object({ pinned: z.boolean() });
 export const adminUserActionSchema = z.object({
   action: z.enum(['suspend', 'activate', 'make_super_admin', 'remove_super_admin']),
   reason: z.string().max(300).default(''),

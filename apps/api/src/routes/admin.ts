@@ -1,5 +1,5 @@
 // /v1/admin: quản trị hệ thống (super admin).
-import { addStickersSchema, adminCommunityActionSchema, adminMatchReconciliationSchema, adminProviderUpdateSchema, adminUserActionSchema, dateRangeQuerySchema, paymentProviderSchema, savePlansSchema, stickerOrderSchema, stickerPackSchema, stickerPackUpdateSchema, updateStickerSchema } from '@hoiminh/contracts';
+import { addStickersSchema, adminCommunityActionSchema, adminCommunityPinSchema, adminMatchReconciliationSchema, adminProviderUpdateSchema, adminUserActionSchema, dateRangeQuerySchema, paymentProviderSchema, savePlansSchema, stickerOrderSchema, stickerPackSchema, stickerPackUpdateSchema, updateStickerSchema } from '@hoiminh/contracts';
 import { admin, affiliate, affiliateSources, featureFlags, platformFees, infra, partners, platformBilling, releases, requireSuperAdmin, safety, stickers, withdrawals } from '@hoiminh/core';
 import { affiliatePrograms } from '@hoiminh/db';
 import { eq, sql } from 'drizzle-orm';
@@ -26,6 +26,8 @@ adminRoutes.post('/communities/:id/action', async (c) => {
   await admin.communityAction(c.get('ctx'), c.req.param('id'), input.action, input.reason);
   return c.json({ ok: true });
 });
+/** Ghim hội lên đầu Khám phá hoặc bỏ ghim. */
+adminRoutes.post('/communities/:id/pin', async (c) => c.json(await admin.pinCommunity(c.get('ctx'), c.req.param('id'), (await parse(adminCommunityPinSchema, await body(c))).pinned)));
 adminRoutes.get('/users', async (c) => c.json(await admin.listUsers(c.get('ctx'), { q: query(c).q, status: query(c).status as 'active', limit: query(c).limit ? Number(query(c).limit) : undefined })));
 adminRoutes.post('/users/:id/action', async (c) => {
   const input = await parse(adminUserActionSchema, await body(c));

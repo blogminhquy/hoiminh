@@ -375,7 +375,8 @@ export async function discover(ctx: Ctx, q: { category?: string; search?: string
     .from(communities)
     .leftJoin(communityTiers, and(eq(communityTiers.communityId, communities.id), eq(communityTiers.key, 'premium')))
     .where(and(...conds))
-    .orderBy(desc(sql`(select count(*) from posts p where p.community_id = ${communities.id} and p.created_at > now() - interval '7 days')`), desc(communities.memberCount))
+    // Hội quản trị ghim đứng đầu, ghim trước đứng trước; còn lại xếp theo hoạt động 7 ngày rồi số thành viên.
+    .orderBy(sql`${communities.pinnedAt} asc nulls last`, desc(sql`(select count(*) from posts p where p.community_id = ${communities.id} and p.created_at > now() - interval '7 days')`), desc(communities.memberCount))
     .limit(q.limit ?? 24);
   return rows.map((r) => ({ id: r.c.id, name: r.c.name, slug: r.c.slug, shortDescription: r.c.shortDescription, category: r.c.category, logoMark: r.c.logoMark, logoColor: r.c.logoColor, logoUrl: r.c.logoUrl, coverColor: r.c.coverColor, coverUrl: r.c.coverUrl, memberCount: r.c.memberCount, pricingMode: r.c.pricingMode, priceLabel: priceLabel(r.c.pricingMode, r.premium, r.c.pricingPromo ?? null, ctx.now()), activity7d: r.activity }));
 }
