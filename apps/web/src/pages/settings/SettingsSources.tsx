@@ -151,7 +151,7 @@ export default function Page() {
         <div className="muted text-[15px]">Nhận đơn từ landing kèm thẻ. Thẻ sẽ kích hoạt việc ở <Link to={`${settings}/quy-tac`} className="font-semibold">Quy tắc tự động</Link>. Thẻ dùng chung cho mọi hội của bạn.</div>
       </div>
       <form className="card flex gap-2 items-center flex-wrap" style={{ padding: '14px 16px' }} onSubmit={(e) => { e.preventDefault(); if (name.trim() && !create.isPending) create.mutate(); }}>
-        <label className="input flex-grow" style={{ minWidth: 200 }}><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Tên nguồn, ví dụ: Landing khóa Facebook Ads" maxLength={80} aria-label="Tên nguồn mới" /></label>
+        <label className="input flex-grow" style={{ minWidth: 200 }}><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Tên nguồn, ví dụ: Trang đăng ký khóa học" maxLength={80} aria-label="Tên nguồn mới" /></label>
         <Button type="submit" variant="primary" icon={<Plus size={18} />} loading={create.isPending} disabled={!name.trim()}>Tạo nguồn</Button>
         {create.isError && <span className="text-[14px] w-full" style={{ color: T.accentText }}>{errorMessage(create.error)}</span>}
       </form>

@@ -23,7 +23,7 @@ export function InfoBlock({ f, patch, provider, onCover, uploading }: { f: Cours
       <div className="flex gap-5 flex-col md:flex-row">
         <div className="md:w-[280px] flex-shrink-0"><CoverPicker title={f.title} coverUrl={f.coverUrl} coverColor={f.coverColor} onColor={(c) => { if (f.coverFileId) void api.discardUpload(f.coverFileId); patch({ coverColor: c, coverUrl: null, coverFileId: null }); }} onFile={onCover} uploading={uploading} /></div>
         <div className="flex-grow flex flex-col gap-3.5 min-w-0">
-          <Field label="Tên khóa học" hint={`${f.title.length}/80 ký tự · hiện trên thẻ và trang bán`}><Input maxLength={80} value={f.title} onChange={(e) => patch({ title: e.target.value })} placeholder="Ví dụ: AI Agent cho chủ shop" /></Field>
+          <Field label="Tên khóa học" hint={`${f.title.length}/80 ký tự · hiện trên thẻ và trang bán`}><Input maxLength={80} value={f.title} onChange={(e) => patch({ title: e.target.value })} placeholder="Ví dụ: Khóa nhập môn cho thành viên mới" /></Field>
           <Field label="Mô tả ngắn" hint="1 câu, hiện dưới tên"><Input maxLength={200} value={f.shortDescription} onChange={(e) => patch({ shortDescription: e.target.value })} placeholder="Khóa này giúp học viên làm được gì?" /></Field>
           <Field label="Video giới thiệu" hint="Dán link YouTube, TikTok, Facebook, Loom hoặc Bunny">
             <Input left={<Video size={16} style={{ color: T.ink3 }} />} value={f.introVideoUrl} onChange={(e) => patch({ introVideoUrl: e.target.value })} placeholder="youtube.com/watch?v=…" right={f.introVideoUrl ? (provider ? <Tag tone="teal"><Check size={11} />{PROVIDER_LABEL[provider] ?? provider}</Tag> : provider === null ? <Tag tone="danger">Không nhận diện</Tag> : null) : null} />

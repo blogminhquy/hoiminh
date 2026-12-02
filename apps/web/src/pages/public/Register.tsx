@@ -77,7 +77,7 @@ export default function Page() {
         )}
         <GoogleButton next={next} />
         <OrDivider />
-        <AuthInput label="Tên hiển thị" autoComplete="name" required minLength={2} value={name} onChange={(e) => setName(e.target.value)} placeholder="Nguyễn Minh Quý" />
+        <AuthInput label="Tên hiển thị" autoComplete="name" required minLength={2} value={name} onChange={(e) => setName(e.target.value)} placeholder="Nguyễn Văn An" />
         <AuthInput label="Email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="ban@email.com" />
         <AuthInput label="Mật khẩu" type="password" autoComplete="new-password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Ít nhất 8 ký tự" />
         <StrengthBars password={password} />

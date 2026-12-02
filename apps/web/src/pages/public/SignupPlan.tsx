@@ -18,6 +18,19 @@ import { SignupPage, withRef } from './SignupParts';
 const VISITOR: HoiPlan = { key: 'free', name: 'Miễn phí', memberCap: null, features: [], endsAt: null, daysLeft: 0, boughtKey: 'free', boughtEndsAt: null, isFreeSlot: true, needsPlan: false, full: false };
 const CARD = { background: '#2E2823', border: '1px solid rgba(255,253,249,0.08)' };
 
+/**
+ * Lưới thẻ theo đúng số gói đang bán ở kỳ đang chọn, để hàng thẻ luôn nằm giữa trang. Lưới cố định bốn cột thì khi chỉ
+ * còn ba gói, cột thứ tư bỏ trống và cả hàng lệch sang trái. Số thẻ lẻ trên lưới hai cột (máy tính bảng): thẻ cuối nằm
+ * giữa hàng, không đứng một mình bên trái.
+ */
+const GRID: Record<number, { cols: string; max: number }> = {
+  1: { cols: '', max: 400 },
+  2: { cols: 'sm:grid-cols-2', max: 800 },
+  3: { cols: 'sm:grid-cols-2 lg:grid-cols-3', max: 1100 },
+  4: { cols: 'sm:grid-cols-2 xl:grid-cols-4', max: 1180 },
+};
+const LAST_ALONE = 'sm:col-span-2 sm:justify-self-center sm:w-[calc(50%-8px)] lg:col-span-1 lg:w-auto lg:justify-self-stretch';
+
 export default function Page() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
@@ -48,15 +61,18 @@ export default function Page() {
         </div>
         )}
         <QueryState q={plans} rows={2}>
-          {(list) => (
-            <div className="grid gap-x-4 gap-y-6 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 w-full pt-3" style={{ maxWidth: 1180 }}>
-              {tierCards(list, VISITOR, 0, cycle, new Date()).map((t) => {
+          {(list) => {
+            const cards = tierCards(list, VISITOR, 0, cycle, new Date());
+            const grid = GRID[Math.min(cards.length, 4)] ?? GRID[4]!;
+            return (
+            <div className={`grid gap-x-4 gap-y-6 grid-cols-1 ${grid.cols} w-full pt-3`} style={{ maxWidth: grid.max }}>
+              {cards.map((t, i) => {
                 const def = list.find((p) => p.key === t.key);
                 // Dòng có dấu tích lên đầu (chủ dự án chốt 23/11/2026). Số dòng thẻ nào cũng như nhau nên thẻ vẫn cao bằng nhau.
                 const rows = def ? openRowsFirst(planFeatureRows(list, def)) : [];
                 const lockedFrom = [...new Set(rows.filter((r) => !r.on && r.from).map((r) => r.from!))];
                 return (
-                  <div key={t.key} className="relative rounded-[18px] flex flex-col gap-4 p-5" style={{ ...CARD, ...(t.popular ? { borderColor: T.gold } : {}) }}>
+                  <div key={t.key} className={`relative rounded-[18px] flex flex-col gap-4 p-5${cards.length === 3 && i === 2 ? ` ${LAST_ALONE}` : ''}`} style={{ ...CARD, ...(t.popular ? { borderColor: T.gold } : {}) }}>
                     {/* Nhãn nằm vắt trên mép thẻ, không chiếm dòng nào trong thẻ, để các thẻ giữ cùng nhịp dòng. */}
                     {t.popular && <span className="tag absolute" style={{ top: -13, left: 20, background: T.gold, color: T.invertBg }}>Dành cho đa số</span>}
                     <span className="text-[19px] font-extrabold">{t.name}</span>
@@ -95,7 +111,8 @@ export default function Page() {
                 );
               })}
             </div>
-          )}
+            );
+          }}
         </QueryState>
         <button type="button" onClick={go} className="btn btn-primary w-full uppercase" style={{ maxWidth: 560, height: 56, fontSize: 16, letterSpacing: '0.04em', borderRadius: 12 }}>Tạo hội miễn phí</button>
         <div className="flex flex-col gap-1 text-center text-[14px]" style={{ color: T.sideMuted }}>

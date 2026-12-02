@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { Link, NavLink, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { AccountAvatarLink } from '@/components/AccountAvatarLink';
+import { ThemeToggle } from '@/components/ThemeToggle';
 import { CommandButton, CommandPalette, useCommandHotkey, type PaletteItem } from '@/components/CommandPalette';
 import { LoadingBlock } from '@/components/QueryState';
 import { api } from '@/lib/api';
@@ -77,6 +78,7 @@ export function AdminShell() {
           <span className="flex-grow" />
           <span className="md:hidden"><CommandButton compact onOpen={() => setCommand(true)} /></span>
           <span className="hide-mobile"><Tag tone={health.data?.env === 'production' ? 'accent' : 'teal'}>Môi trường: {health.data?.env === 'production' ? 'Production' : (health.data?.env ?? '…')}</Tag></span>
+          <ThemeToggle />
           <Link to="/admin" className="btn btn-ghost btn-sm">Về Hội<span className="hide-mobile">&nbsp;của tôi</span></Link>
           <AccountAvatarLink user={user} />
         </header>

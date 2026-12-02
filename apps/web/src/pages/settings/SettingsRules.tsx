@@ -82,7 +82,7 @@ function RuleModal({ draft, options, tags, onClose }: { draft: Draft; options: R
     <Modal open onClose={onClose} title={d.id ? 'Sửa quy tắc' : 'Quy tắc mới'} width={640}>
       <div className="p-5 flex flex-col gap-4">
         <label className="flex flex-col gap-1.5 text-[14px] font-semibold">Tên quy tắc
-          <span className="input"><input value={d.name} maxLength={120} onChange={(e) => setD({ ...d, name: e.target.value })} placeholder="Ví dụ: Mua khóa Facebook Ads" /></span>
+          <span className="input"><input value={d.name} maxLength={120} onChange={(e) => setD({ ...d, name: e.target.value })} placeholder="Ví dụ: Chào người vừa mua khóa học" /></span>
         </label>
         <label className="flex flex-col gap-1.5 text-[14px] font-semibold">KHI một người được gắn thẻ
           <span className="input"><input value={d.tag} maxLength={60} list="automation-tags" onChange={(e) => setD({ ...d, tag: e.target.value })} placeholder="Ví dụ: paid" aria-label="Thẻ kích hoạt" /></span>

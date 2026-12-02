@@ -1,11 +1,11 @@
 // Khung Tài khoản (accountNav trong build.mjs): nav 220px 8 mục bên trái, nội dung trang con bên phải.
 // Điện thoại: nav ẩn, trang /tai-khoan (AccountHome) là danh sách mục, trang con có lối quay lại "Tôi".
-import { T, THEME_KEY, applyTheme, readTheme, type ThemeChoice } from '@hoiminh/ui';
+import { T, type ThemeChoice } from '@hoiminh/ui';
 import { ChevronLeft, LogOut, Monitor, Moon, Sun } from 'lucide-react';
-import { useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useShowsCreateInvite } from '@/components/CreateHoiInvite';
 import { useAuth } from '@/lib/auth';
+import { useTheme } from '@/lib/theme';
 
 const CHOICES: Array<{ key: ThemeChoice; label: string; icon: typeof Sun }> = [
   { key: 'light', label: 'Sáng', icon: Sun },
@@ -13,14 +13,9 @@ const CHOICES: Array<{ key: ThemeChoice; label: string; icon: typeof Sun }> = [
   { key: 'system', label: 'Theo máy', icon: Monitor },
 ];
 
-/** Ba nút chọn giao diện: lưu vào localStorage của máy này, áp dụng ngay không cần tải lại. */
+/** Ba nút chọn giao diện: lưu vào localStorage của máy này, áp dụng ngay không cần tải lại. Đổi cùng nút sáng/tối trên header. */
 export function ThemeChoices() {
-  const [theme, setTheme] = useState<ThemeChoice>(readTheme);
-  const pick = (next: ThemeChoice) => {
-    setTheme(next);
-    applyTheme(next);
-    try { localStorage.setItem(THEME_KEY, next); } catch { /* chế độ riêng tư: vẫn đổi cho phiên này */ }
-  };
+  const { choice: theme, setChoice: pick } = useTheme();
   return (
     <div className="flex gap-1.5 flex-wrap" role="radiogroup" aria-label="Giao diện">
       {CHOICES.map(({ key, label, icon: Icon }) => (

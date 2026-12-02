@@ -6,6 +6,7 @@ import { createContext, useContext } from 'react';
 import { Link, NavLink, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { MessagesButton } from '@/components/MessagesButton';
 import { NotificationBell } from '@/components/NotificationBell';
+import { ThemeToggle } from '@/components/ThemeToggle';
 import { LoadingBlock } from '@/components/QueryState';
 import { useAuth } from '@/lib/auth';
 import { AppShell } from './AppShell';
@@ -51,6 +52,7 @@ export function LearnerShell() {
           </nav>
           <span className="flex-grow" />
           <div className="flex items-center gap-2">
+            <ThemeToggle />
             <MessagesButton />
             <NotificationBell />
             <Link to="/tai-khoan/ho-so" aria-label="Tài khoản"><Avatar name={user?.name} src={user?.avatarUrl} color={T.side} size={40} /></Link>

@@ -4,6 +4,7 @@ import { Logo, T } from '@hoiminh/ui';
 import { Link, NavLink, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { AccountAvatarLink } from '@/components/AccountAvatarLink';
 import { NotificationBell } from '@/components/NotificationBell';
+import { ThemeToggle } from '@/components/ThemeToggle';
 import { LoadingBlock } from '@/components/QueryState';
 import { ADDONS_PATH } from '@/lib/addons';
 import { useAuth } from '@/lib/auth';
@@ -31,6 +32,7 @@ export function WorkspaceShell() {
           {user?.isSuperAdmin && item('/he-thong', 'Hệ thống')}
         </nav>
         <span className="flex-grow" />
+        <ThemeToggle />
         <NotificationBell />
         <AccountAvatarLink user={user} />
       </header>

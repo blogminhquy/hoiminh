@@ -25,7 +25,7 @@ test('người được mời mở link, đăng ký xong vào thẳng hội: kh�
   await page.getByRole('button', { name: 'Nhận lời mời và vào hội' }).click();
   await expect(page).toHaveURL(/dang-ky/);
 
-  await page.getByPlaceholder('Nguyễn Minh Quý').fill('Người Được Mời');
+  await page.getByPlaceholder('Nguyễn Văn An').fill('Người Được Mời');
   await page.getByPlaceholder('ban@email.com').fill(email);
   await page.locator('input[type="password"]').fill('matkhau-e2e-123');
   await page.getByText(/Tôi đồng ý với/).click();

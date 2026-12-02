@@ -1,5 +1,7 @@
 // Tin nhắn kiểu Zalo: trả lời trích dẫn, thả cảm xúc, thu hồi, ghim hội thoại, tin chỉ có ảnh, "Bạn: ..." ở dòng xem trước.
 import { MESSAGE_MEDIA_EXPIRY_START, sendMessageSchema } from '@hoiminh/contracts';
+import { messages as messagesTable } from '@hoiminh/db';
+import { inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Ctx } from '../context';
 import * as filesSvc from '../services/files';
@@ -237,6 +239,9 @@ describe('ảnh và tệp trong tin nhắn tự xóa sau 30 ngày', () => {
     const withFile = await messaging.send(duy, { conversationId: convoId, body: '', fileId: docId });
     const sticker = await messaging.send(duy, { conversationId: convoId, body: '', imageUrl: 'https://cdn.test/sticker.webp', mediaKind: 'sticker' });
     const reply = await messaging.send(cong, { conversationId: convoId, body: 'Ok', replyToId: withImage.id });
+    // Các tin trong bài là tin gửi trước ngày bắt đầu tính hạn. Không ghi lùi thì tin mang giờ thật lúc chạy, và từ ngày
+    // bắt đầu + 1 (02/12/2026) bài tự trượt: tin mới hơn mốc cắt của at(31) nên không tin nào tới hạn.
+    await app.ctx.db.update(messagesTable).set({ createdAt: new Date(Date.parse(MESSAGE_MEDIA_EXPIRY_START) - DAY) }).where(inArray(messagesTable.id, [withImage.id, withFile.id, sticker.id, reply.id]));
 
     // Tin gửi trước ngày bắt đầu được tính 30 ngày kể từ ngày đó: ngày thứ 29 chưa có gì bị xóa.
     expect(await messaging.expireMessageMedia(at(29))).toBe(0);

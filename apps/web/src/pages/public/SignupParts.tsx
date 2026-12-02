@@ -2,6 +2,7 @@
 import { Logo, T } from '@hoiminh/ui';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { ThemeToggle } from '@/components/ThemeToggle';
 import { useAuth } from '@/lib/auth';
 
 export function SignupHeader() {
@@ -16,6 +17,7 @@ export function SignupHeader() {
       ) : (
         <Link to="/dang-nhap" className="text-[14px] font-medium ml-6" style={{ color: T.sideText }}>Đăng nhập</Link>
       )}
+      <span className="ml-4"><ThemeToggle tone="side" /></span>
     </header>
   );
 }

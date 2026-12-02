@@ -1,7 +1,9 @@
-// Header trang công khai (trang chủ Khám phá, Giới thiệu hội): logo, Khám phá (đều về trang chủ "/"), Dành cho chủ hội, Đăng nhập / Tạo hội.
+// Header trang công khai (trang chủ Khám phá, Giới thiệu hội): logo, Khám phá (đều về trang chủ "/"), Dành cho chủ hội, Đăng nhập / Tạo hội,
+// nút đổi sáng/tối.
 import { Logo, T } from '@hoiminh/ui';
 import { Link, NavLink } from 'react-router-dom';
 import { AccountAvatarLink } from '@/components/AccountAvatarLink';
+import { ThemeToggle } from '@/components/ThemeToggle';
 import { useAuth } from '@/lib/auth';
 import { loginPathFor, signupPathFor } from '@/lib/join-intent';
 
@@ -23,6 +25,8 @@ export function PublicHeader({ cta, join }: { cta?: 'join' | 'create'; join?: { 
         {!user && <Link to={loginTo}>Đăng nhập</Link>}
       </nav>
       <span className="flex-grow" />
+      {/* Điện thoại, trang của một hội khi chưa đăng nhập: đã có hai nút Đăng nhập và Tham gia hội, nút sáng/tối nhường chỗ. */}
+      <span className={cta === 'join' && !user ? 'hide-mobile' : 'inline-flex'}><ThemeToggle /></span>
       {cta === 'join' && !user && <Link to={loginTo} className="btn btn-ghost">Đăng nhập</Link>}
       {cta !== 'join' && <Link to="/tao-hoi" className="btn btn-primary">Tạo hội của bạn</Link>}
       {user ? <AccountAvatarLink user={user} /> : cta === 'join' ? <Link to={signupTo} className="btn btn-primary">Tham gia hội</Link> : null}

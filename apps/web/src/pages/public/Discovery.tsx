@@ -6,6 +6,7 @@ import { Search } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { QueryState } from '@/components/QueryState';
+import { PublicFooter } from '@/layouts/PublicFooter';
 import { PublicHeader } from '@/layouts/PublicHeader';
 import { api } from '@/lib/api';
 import { fmtCount } from '@/lib/format';
@@ -87,7 +88,7 @@ export default function Page() {
           {CATEGORIES.map(([key, label]) => <Chip key={key} on={category === key} onClick={() => setCategory(key)}>{label}</Chip>)}
         </div>
       </section>
-      <section className="flex flex-col gap-5 px-4 md:px-16 pb-16">
+      <section className="flex-grow flex flex-col gap-5 px-4 md:px-16 pb-16">
         <div className="flex items-end justify-between gap-3 flex-wrap">
           <div><div className="serif text-[26px] font-bold">{title}</div><div className="muted">Được chọn vì hoạt động thật và người dẫn dắt rõ ràng.</div></div>
           {(category || q) && <button type="button" className="font-semibold" style={{ color: T.teal }} onClick={() => { setDraft(''); setParams(new URLSearchParams()); }}>Xem tất cả</button>}
@@ -96,6 +97,7 @@ export default function Page() {
           {(items) => <div className="grid-3" style={{ gap: 24 }}>{items.map((c) => <CommCard key={c.id} c={c} />)}</div>}
         </QueryState>
       </section>
+      <PublicFooter />
     </div>
   );
 }

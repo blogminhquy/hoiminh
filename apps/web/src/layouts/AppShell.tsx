@@ -13,6 +13,7 @@ import { NotificationBell } from '@/components/NotificationBell';
 import { CommandButton, useCommandHotkey } from '@/components/CommandPalette';
 import { InviteModal } from '@/components/InviteModal';
 import { PushPrompt } from '@/components/PushPrompt';
+import { ThemeToggle } from '@/components/ThemeToggle';
 import { LoadingBlock } from '@/components/QueryState';
 import { ErrorBox } from '@hoiminh/ui';
 import { ADDONS_PATH, ownsCommunity } from '@/lib/addons';
@@ -150,8 +151,10 @@ function MobileDrawer({ shell, onInvite, onClose }: { shell: Shell; onInvite: ()
     <div className="app-drawer-backdrop" onClick={onClose}>
       {/* Chọn một mục (mọi link trong menu) là đóng menu, kể cả khi mục đó là trang đang mở. */}
       <aside role="dialog" aria-modal="true" aria-label="Menu hội" className="app-drawer flex flex-col" style={{ background: T.side, color: T.sideText }} onClick={(e) => { e.stopPropagation(); if ((e.target as HTMLElement).closest('a')) onClose(); }}>
-        <div className="flex items-center justify-between flex-shrink-0 pl-2" style={{ height: 48 }}>
+        <div className="flex items-center gap-1 flex-shrink-0 pl-2" style={{ height: 48 }}>
           <Link to="/" aria-label="Hội Mình, khám phá hội"><Logo size={26} light /></Link>
+          <span className="flex-grow" />
+          <ThemeToggle tone="side" size={44} />
           <button type="button" aria-label="Đóng menu" onClick={onClose} className="w-11 h-11 rounded-[10px] flex items-center justify-center" style={{ color: T.sideText }}><X size={22} /></button>
         </div>
         <div className="relative flex-shrink-0 mt-1 rounded-xl" style={{ background: 'rgba(255,255,255,0.06)' }}>
@@ -223,6 +226,8 @@ function Header({ shell, onCommand, onMenu }: { shell: Shell; onCommand: () => v
           {manage
             ? <span className="md:hidden"><CommandButton compact onOpen={onCommand} /></span>
             : <button type="button" aria-label="Tìm kiếm" aria-expanded={searching} onClick={() => setSearching((v) => !v)} className="md:hidden relative w-10 h-10 rounded-[10px] flex items-center justify-center" style={iconBtn}>{searching ? <X size={20} /> : <Search size={20} />}</button>}
+          {/* Điện thoại: nút sáng/tối nằm trong menu trượt, header nhường chỗ cho tên hội. */}
+          <span className="hide-mobile"><ThemeToggle /></span>
           {user ? (
             <>
               <MessagesButton />

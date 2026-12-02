@@ -21,8 +21,8 @@ export function AuthShell({ children }: { children: ReactNode }) {
             ))}
           </div>
           <div className="rounded-[14px] flex flex-col gap-2.5" style={{ padding: '18px 20px', background: 'rgba(255,253,249,0.06)' }}>
-            <div className="text-[14px] leading-[1.6]">“Mình tham gia hội qua link của một người bạn, ba tháng sau đã có đơn đầu tiên từ funnel affiliate.”</div>
-            <div className="flex items-center gap-2.5"><Avatar name="Điền Phạm Ngọc" color={T.teal} size={32} /><div><div className="text-[13px] font-semibold">Điền Phạm Ngọc</div><div className="text-[12px]" style={{ color: T.sideMuted }}>Thành viên Kinh Doanh Online Cùng AI</div></div></div>
+            <div className="text-[14px] leading-[1.6]">“Mình vào hội qua link của một người bạn. Mỗi tuần học một chút, vướng đâu hỏi đó là có người trả lời, ba tháng sau đã thấy mình tiến bộ rõ.”</div>
+            <div className="flex items-center gap-2.5"><Avatar name="Điền Phạm Ngọc" color={T.teal} size={32} /><div><div className="text-[13px] font-semibold">Điền Phạm Ngọc</div><div className="text-[12px]" style={{ color: T.sideMuted }}>Thành viên một hội trên Hội Mình</div></div></div>
           </div>
         </div>
         <div className="text-[12px]" style={{ color: T.sideMuted }}>© 2026 Hội Mình · <Link to="/dieu-khoan" target="_blank" rel="noreferrer" className="underline underline-offset-2" style={{ color: 'inherit' }}>Điều khoản</Link> · <Link to="/quyen-rieng-tu" target="_blank" rel="noreferrer" className="underline underline-offset-2" style={{ color: 'inherit' }}>Quyền riêng tư</Link></div>
