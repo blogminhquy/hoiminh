@@ -82,6 +82,11 @@ export const communities = pgTable(
     /** Khuyến mãi giá gói thành viên do chủ hội đặt: giảm theo phần trăm, có thể kèm ngày hết. null là không có. */
     pricingPromo: jsonb('pricing_promo').$type<{ percentOff: number; endsAt: string | null } | null>(),
     discoverable: boolean('discoverable').notNull().default(true),
+    /**
+     * Quản trị hệ thống ghim hội lên đầu trang Khám phá: thời điểm ghim, null là không ghim. Hội ghim trước đứng trước.
+     * Chỉ đổi thứ tự: hội vẫn phải đang hoạt động và cho hiện ở Khám phá mới có trong danh sách.
+     */
+    pinnedAt: ts('pinned_at'),
     /** Hội kín ('private', mặc định) hay hội mở ('public'): người chưa vào hội có xem được bảng tin, khóa học, sự kiện, thành viên không. */
     visibility: text('visibility').$type<CommunityVisibility>().notNull().default('private'),
     customDomain: text('custom_domain'),

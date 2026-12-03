@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 1.65.0 - 2026-12-03
+
+Quản trị hệ thống ghim được hội bất kỳ lên đầu trang Khám phá (chủ dự án yêu cầu ngày 02/12/2026). **Có migration** `0027_discover_pins`: thêm cột `communities.pinned_at`, để trống được, không đụng dữ liệu cũ. Chạy migration lên database thật trước khi merge.
+
+### Thêm
+
+- **Ghim hội lên đầu Khám phá.** Ở Quản trị hệ thống > Hội, mỗi hội đang hoạt động có nút Ghim; hội đã ghim có nhãn "Đang ghim" và nút Bỏ ghim. Hội ghim luôn đứng đầu danh sách Cộng đồng nổi bật, ghim trước đứng trước; bỏ ghim thì hội về chỗ cũ. Chip "Đang ghim" lọc ra các hội đang ghim theo đúng thứ tự hiện ở Khám phá. Hội đang ẩn khỏi Khám phá vẫn ghim được, trang báo rõ là chưa hiện; hội hiện lại thì lên đầu ngay. Khách chưa đăng nhập thấy thứ tự mới sau khoảng 1 phút (bộ nhớ đệm của trang Khám phá).
+
 ## 1.64.0 - 2026-12-02
 
 Thêm nút đổi sáng/tối trên header và chân trang có điều khoản, chính sách ở trang chủ; bảng gói nằm giữa trang; chữ ví dụ trong các ô nhập viết chung cho mọi hội; ô đường dẫn lúc tạo hội nhận ra hội của chính mình (chủ dự án yêu cầu ngày 02/12/2026). Không có migration.

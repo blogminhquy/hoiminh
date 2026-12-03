@@ -1,7 +1,7 @@
 // Quản trị hệ thống: tổng quan, hội, người dùng, cổng thanh toán, đối soát (ghép thủ công), nhật ký và webhook.
 import { decryptJson, encryptJson, isLocalEnv, providersWithDefaultSecrets } from '@hoiminh/config';
 import { PAYMENT_PROVIDERS, type DateRangeQuery, type PaymentProvider } from '@hoiminh/contracts';
-import { and, desc, eq, ilike, isNull, ne, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 import { auditLogs, communities, emailLogs, orders, payments, providerAccounts, reconciliationItems, users, webhookEvents, workspaces } from '@hoiminh/db';
 import { emailProviderLabel, sendImmediately, templates } from '@hoiminh/email';
 import { actorUserId, type Ctx } from '../context';
@@ -103,24 +103,43 @@ export async function overview(ctx: Ctx, q: DateRangeQuery = {}) {
   return { range: { from: period.from, to: period.to, days: period.days }, config: await configWarnings(ctx), infra: infraStatus(ctx), totals: { users: Number(row.users_total), usersNew: Number(row.users_new), communities: Number(row.communities_active), communitiesNew: Number(row.communities_new), gmvMinor: Number(row.gmv), platformRevenueMinor: Number(row.platform_revenue), failedPayments: Number(row.failed_payments), totalPayments: Number(row.total_payments) }, todo: { unmatched: Number(row.unmatched), webhookFailures: Number(row.webhook_failures), reported: Number(row.reported), plansEnding: Number(row.plans_ending) }, daily: (daily as Array<{ d: string; v: string }>).map((x) => ({ date: x.d, amountMinor: Number(x.v) })), byProvider: (byProvider as Array<{ provider: string; v: string }>).map((x) => ({ provider: x.provider, amountMinor: Number(x.v) })), recentCommunities: recent.map((x) => { const p = planOfCommunity(x.c, overviewPlans, ctx.now()); return { ...x.c, ownerName: x.owner.name, planName: p.needsPlan ? 'Chưa có gói' : p.name, planKey: p.key }; }) };
 }
 
-/** Danh sách hội toàn hệ thống với bộ lọc và GMV 30 ngày. */
-export async function listCommunities(ctx: Ctx, q: { status?: 'active' | 'draft' | 'archived' | 'locked' | 'reported'; q?: string; limit?: number }) {
+/** Danh sách hội toàn hệ thống với bộ lọc và GMV 30 ngày. `pinned`: các hội đang ghim ở Khám phá, theo đúng thứ tự hiện ở đó. */
+export async function listCommunities(ctx: Ctx, q: { status?: 'active' | 'draft' | 'archived' | 'locked' | 'reported' | 'pinned'; q?: string; limit?: number }) {
   requireSuperAdmin(ctx);
   const conds = [isNull(communities.deletedAt)];
   // "Bị báo cáo" = đang hoạt động nhưng có lý do khóa chờ xử lý (cùng định nghĩa với ô "hội bị báo cáo" ở Tổng quan).
   if (q.status === 'reported') conds.push(eq(communities.status, 'active'), sql`${communities.lockedReason} is not null`);
+  else if (q.status === 'pinned') conds.push(isNotNull(communities.pinnedAt));
   else if (q.status) conds.push(eq(communities.status, q.status));
   if (q.q) conds.push(or(ilike(communities.name, `%${q.q}%`), ilike(communities.slug, `%${q.q}%`), ilike(users.name, `%${q.q}%`))!);
-  const rows = await ctx.db.select({ c: communities, owner: { id: users.id, name: users.name, email: users.email }, ws: { id: workspaces.id }, gmv: sql<string>`coalesce((select sum(total_minor) from orders o where o.community_id = ${communities.id} and o.status = 'paid' and o.paid_at > now() - interval '30 days'),0)`, cycle: sql<string | null>`(select billing_cycle from platform_subscriptions ps where ps.community_id = ${communities.id} and ps.status = 'active' and ps.current_period_end > now() limit 1)` }).from(communities).innerJoin(workspaces, eq(workspaces.id, communities.workspaceId)).innerJoin(users, eq(users.id, workspaces.ownerUserId)).where(and(...conds)).orderBy(desc(sql`coalesce((select sum(total_minor) from orders o where o.community_id = ${communities.id} and o.status = 'paid' and o.paid_at > now() - interval '30 days'),0)`)).limit(q.limit ?? 50);
+  const rows = await ctx.db.select({ c: communities, owner: { id: users.id, name: users.name, email: users.email }, ws: { id: workspaces.id }, gmv: sql<string>`coalesce((select sum(total_minor) from orders o where o.community_id = ${communities.id} and o.status = 'paid' and o.paid_at > now() - interval '30 days'),0)`, cycle: sql<string | null>`(select billing_cycle from platform_subscriptions ps where ps.community_id = ${communities.id} and ps.status = 'active' and ps.current_period_end > now() limit 1)` }).from(communities).innerJoin(workspaces, eq(workspaces.id, communities.workspaceId)).innerJoin(users, eq(users.id, workspaces.ownerUserId)).where(and(...conds)).orderBy(...(q.status === 'pinned' ? [asc(communities.pinnedAt)] : [desc(sql`coalesce((select sum(total_minor) from orders o where o.community_id = ${communities.id} and o.status = 'paid' and o.paid_at > now() - interval '30 days'),0)`)])).limit(q.limit ?? 50);
   const counts = await ctx.db.select({ status: communities.status, c: sql<number>`count(*)::int` }).from(communities).where(isNull(communities.deletedAt)).groupBy(communities.status);
   const [reported] = await ctx.db.select({ c: sql<number>`count(*)::int` }).from(communities).where(and(isNull(communities.deletedAt), eq(communities.status, 'active'), sql`${communities.lockedReason} is not null`));
+  const [pinned] = await ctx.db.select({ c: sql<number>`count(*)::int` }).from(communities).where(and(isNull(communities.deletedAt), isNotNull(communities.pinnedAt)));
   const table = await planTable(ctx);
   const now = ctx.now();
   const planView = (c: typeof communities.$inferSelect) => {
     const p = planOfCommunity(c, table, now);
     return { planKey: p.key, planName: p.name, planEndsAt: p.endsAt, needsPlan: p.needsPlan };
   };
-  return { items: rows.map((r) => ({ ...r.c, owner: r.owner, gmv30Minor: Number(r.gmv), planCycle: r.cycle, ...planView(r.c) })), counts: { ...(Object.fromEntries(counts.map((c) => [c.status, c.c])) as Record<string, number>), reported: reported?.c ?? 0 } };
+  return { items: rows.map((r) => ({ ...r.c, owner: r.owner, gmv30Minor: Number(r.gmv), planCycle: r.cycle, ...planView(r.c) })), counts: { ...(Object.fromEntries(counts.map((c) => [c.status, c.c])) as Record<string, number>), reported: reported?.c ?? 0, pinned: pinned?.c ?? 0 } };
+}
+
+/**
+ * Ghim hội lên đầu trang Khám phá, hoặc bỏ ghim (chủ dự án yêu cầu ngày 02/12/2026: muốn ghim hội nào thì ghim). Ghim lại
+ * một hội đang ghim thì giữ nguyên mốc cũ, để thứ tự các hội ghim không xáo trộn. `visible`: hội đang thật sự hiện ở
+ * Khám phá không (đang hoạt động và chủ hội cho hiện); không thì ghim vẫn được lưu, hiện khi hội hiện trở lại.
+ */
+export async function pinCommunity(ctx: Ctx, communityId: string, pinned: boolean): Promise<{ pinnedAt: Date | null; visible: boolean }> {
+  requireSuperAdmin(ctx);
+  const c = await ctx.db.query.communities.findFirst({ where: and(eq(communities.id, communityId), isNull(communities.deletedAt)) });
+  if (!c) throw notFound('Hội không tồn tại');
+  const pinnedAt = pinned ? (c.pinnedAt ?? ctx.now()) : null;
+  if ((pinnedAt?.getTime() ?? null) !== (c.pinnedAt?.getTime() ?? null)) {
+    await ctx.db.update(communities).set({ pinnedAt, updatedAt: ctx.now() }).where(eq(communities.id, communityId));
+    await audit(ctx, { action: pinned ? 'community.pin' : 'community.unpin', resourceType: 'community', resourceId: communityId, communityId, workspaceId: c.workspaceId });
+  }
+  return { pinnedAt, visible: c.status === 'active' && c.discoverable };
 }
 
 /** Khóa / mở khóa / lưu trữ hội (bị báo cáo). */
